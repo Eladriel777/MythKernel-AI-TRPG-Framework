@@ -10,7 +10,8 @@
   ],
   "judgmentSources": [
     "docs/research.md",
-    "docs/game-mastering.md"
+    "docs/game-mastering.md",
+    "docs/research-transfer.md"
   ],
   "anchors": [],
   "tracks": [
@@ -86,7 +87,8 @@
         "src/semantic.cjs",
         "src/knowledge.cjs",
         "src/world.cjs",
-        "test/world-knowledge.cjs"
+        "test/world-knowledge.cjs",
+        "test/dependency-context.cjs"
       ],
       "anchors": [
         {
@@ -141,7 +143,9 @@
         "src/entities.cjs",
         "test/dice-batches.cjs",
         "test/adventure.cjs",
-        "test/entities.cjs"
+        "test/entities.cjs",
+        "src/d20-extended.cjs",
+        "test/extended-rules.cjs"
       ],
       "anchors": []
     }

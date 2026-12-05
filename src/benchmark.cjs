@@ -338,4 +338,10 @@ function evaluateJudgeOrderBias(pairs) {
   return { pairCount: pairs.length, orderFlipCount: flips, orderFlipRate: flips / pairs.length,
     firstPositionWinRate: firstPositionWins / totalJudgments, rows };
 }
-module.exports={auditBehaviorCoverage,evaluateBehaviorObservations,planIndependentTrials,auditIndependentTrialArtifacts,auditBehaviorTrialReviews,planPaidTrialBudget,evaluateModelRun:evaluateModelRunV2,evaluateJudgeOrderBias};
+function compareModelRuns(a,b,cases,options={}){
+  const left=evaluateModelRunV2(a,cases),right=evaluateModelRunV2(b,cases),l=new Map(left.rows.map(x=>[x.caseId,x])),r=new Map(right.rows.map(x=>[x.caseId,x]));
+  const {pairedBootstrap}=require("./evaluation.cjs");
+  const diffs=key=>cases.map(c=>(r.get(c.id)?.[key]||0)-(l.get(c.id)?.[key]||0));
+  return {left:left.modelId,right:right.modelId,pairedF1Difference:pairedBootstrap(diffs("f1"),options),pairedGroundedF1Difference:pairedBootstrap(diffs("groundedF1"),options),leftSummary:{meanRecall:left.meanRecall,meanPrecision:left.meanPrecision,unsupported:left.unsupportedAssertions,leakage:left.forbiddenLeakage},rightSummary:{meanRecall:right.meanRecall,meanPrecision:right.meanPrecision,unsupported:right.unsupportedAssertions,leakage:right.forbiddenLeakage}};
+}
+module.exports={compareModelRuns,auditBehaviorCoverage,evaluateBehaviorObservations,planIndependentTrials,auditIndependentTrialArtifacts,auditBehaviorTrialReviews,planPaidTrialBudget,evaluateModelRun:evaluateModelRunV2,evaluateJudgeOrderBias};

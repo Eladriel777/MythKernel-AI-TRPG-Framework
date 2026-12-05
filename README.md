@@ -25,10 +25,10 @@ The demo uses original fictional data and synthetic acceptance. No paid API, cre
 | --- | --- |
 | Canonical state | Typed events, replay, candidate isolation, exact-reply acceptance and historical views |
 | Trusted host | Revision CAS, atomic local persistence, authorization, recovery, source registry and runtime delivery contract |
-| Rules | Partial d20 rule adapter, health, saves, action economy, movement, spell payments, rests, locked and conditional dice |
+| Rules | Partial d20 rule adapter, health, saves, action economy, movement, spell payments, rest continuity and hit dice, stability, linked effects, registered forms, extra actions, roster changes, locked and conditional dice |
 | World | Clock and scheduled processes, local spatial graph, optional adventure opportunity/phase tracking |
 | Characters | Derived sheets, inventory, scoped notes, evidence-bound beliefs and disclosure |
-| Context | Perspective and temporal provenance, BM25, graph expansion, RRF, vector ranking, exact serialized budgets |
+| Context | Perspective and temporal provenance, BM25, graph expansion, transitive mandatory dependencies, RRF, vector ranking, exact serialized budgets |
 | Evaluation | Retrieval and semantic metrics, repeated trials, artifact checks and decimal cost arithmetic |
 | Maintenance | Fixed-head read-only cold start, dependency closure, source anchors, scoped change audit |
 
@@ -37,9 +37,9 @@ The demo uses original fictional data and synthetic acceptance. No paid API, cre
 - [Runtime assembly](docs/runtime.md), [reference host](docs/reference-host.md), [continuity](docs/continuity.md)
 - [Rules and evaluation components](docs/reference-components.md), [dice](docs/dice.md), [entities](docs/entities.md)
 - [World and characters](docs/world-and-characters.md), [adventure adapter](docs/adventure-adapter.md)
-- [Research and limitations](docs/research.md), [maintenance](docs/maintenance.md), [design decisions](docs/decisions.md), [agent entry](AGENTS.md)
+- [Research and limitations](docs/research.md), [research transfer](docs/research-transfer.md), [maintenance](docs/maintenance.md), [design decisions](docs/decisions.md), [agent entry](AGENTS.md)
 
-## Status: 0.2.0 experimental
+## Status: 0.2.1 experimental
 
 A functional generalized architecture, not a finished game application or a complete ruleset implementation. Local persistence and runtime contracts are implemented; independently authenticated production deployment, actual provider adapters, full rules coverage and real model/human campaign evaluation remain open. See [portability and acceptance scope](docs/portability.md). Passing structural tests does not demonstrate excellent GM behavior.
 

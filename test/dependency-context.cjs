@@ -1,0 +1,10 @@
+"use strict";
+const {buildPacket}=require("../src/retrieval.cjs"),{canonical}=require("../src/integrity.cjs");
+const ok=x=>{if(!x)throw Error("Assertion failed")},eq=(a,b)=>ok(canonical(a)===canonical(b)),bad=f=>{let yes=false;try{f()}catch{yes=true}ok(yes)};
+const events=[1,2,3].map(n=>({id:"EV-00000"+n,hash:String(n).repeat(40),audience:n===3?[]:["public"],sources:[]}));
+const records=[{id:"a",text:"Open obligation",audience:["public"],sourceIds:[events[0].id],requiredDependencies:["b"]},{id:"b",text:"Earlier obligation",audience:["public"],sourceIds:[events[1].id],requiredDependencies:["c"]},{id:"c",text:"Secret origin",audience:[],sourceIds:[events[2].id]}];
+const req={records,events,view:{role:"gm"},query:"obligation",requiredIds:["a"]};
+eq(buildPacket(req).selectedIds,["a","b","c"]);eq(buildPacket({...req,maxRecords:2}).status,"mandatory-overflow");
+bad(()=>buildPacket({...req,view:{role:"actor",actorId:"visitor"}}));bad(()=>buildPacket({...req,temporal:{beforeEventId:"EV-000003"}}));
+const packet=buildPacket({records:[{id:"x",text:"No matching text",audience:["public"],sourceIds:[events[0].id],metadata:{actorId:"visitor"}}],events,view:{role:"gm"},query:"unrelated",entityIds:["visitor"]});eq(packet.selectedIds,["x"]);
+console.log("PASS mandatory dependency closure, budget failure, time and perspective gating and explicit entity matching");

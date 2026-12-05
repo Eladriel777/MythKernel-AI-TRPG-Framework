@@ -4,7 +4,7 @@
 
 MythKernel is an experimental, model-agnostic tabletop role-playing infrastructure: event-sourced campaign state, isolated candidate turns, character-specific memory, hybrid retrieval, world-process lifecycles and reproducible evaluation. It separates mechanical validation from the creative and social craft of game mastering.
 
-[Architecture](docs/architecture.md) · [GM practice](docs/game-mastering.md) · [Host integration](docs/host-integration.md) · [Research and limitations](docs/research.md) · [中文介绍](docs/README.zh-CN.md)
+[Architecture](docs/architecture.md) · [GM practice](docs/game-mastering.md) · [Host integration](docs/host-integration.md) · [Research and limitations](docs/research.md) · [Continuity](docs/continuity.md) · [Maintenance](docs/maintenance.md) · [Design decisions](docs/decisions.md) · [中文介绍](docs/README.zh-CN.md)
 
 ## Quick start
 
@@ -27,6 +27,9 @@ The demo uses entirely original fictional data. It is a local example of the ker
 - Exact decimal token pricing, retrieval metrics, repeated-trial evaluation and risk-scenario tools.
 - [Reference host](docs/reference-host.md) with revision CAS, local file persistence, source registry and raw dialogue retrieval.
 - [Reference rule arithmetic and experiment audit](docs/reference-components.md): typed damage, health and death transitions, turn economy, movement, rest/payment arithmetic, semantic error scoring, preregistered trials, source-artifact and reviewer coverage checks.
+
+- Fixed-head recovery, exact source-unit delivery, side-conversation history, derived knowledge revisions and optional scoped host authorization.
+- Read-only engineering cold start, dependency closure, design rationale and candidate write-set checks.
 
 ## Status: 0.1 experimental architecture
 

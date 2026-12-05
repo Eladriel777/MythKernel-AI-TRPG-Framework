@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 1,
+  "bootstrap": [
+    "README.md",
+    "docs/architecture.md",
+    "docs/maintenance.md",
+    "docs/decisions.md"
+  ],
+  "judgmentSources": [
+    "docs/research.md",
+    "docs/game-mastering.md"
+  ],
+  "anchors": [],
+  "tracks": [
+    {
+      "id": "runtime",
+      "goal": "Deterministic transactions, permissions and real delivery",
+      "dependsOn": [],
+      "directions": [
+        "runtime",
+        "maintenance"
+      ],
+      "paths": [
+        "src/kernel.cjs",
+        "src/host.cjs",
+        "src/authorization.cjs",
+        "src/file-store.cjs",
+        "test/run.cjs",
+        "test/authorization.cjs"
+      ],
+      "anchors": [
+        {
+          "path": "src/kernel.cjs",
+          "kind": "function",
+          "name": "confirm"
+        }
+      ]
+    },
+    {
+      "id": "recovery",
+      "goal": "Fixed-head restoration and independent judgment",
+      "dependsOn": [
+        "runtime"
+      ],
+      "directions": [
+        "recovery",
+        "judgment"
+      ],
+      "paths": [
+        "src/continuity.cjs",
+        "src/engineering.cjs",
+        "docs/continuity.md",
+        "test/continuity.cjs"
+      ],
+      "anchors": [
+        {
+          "path": "src/continuity.cjs",
+          "kind": "function",
+          "name": "prepareRecovery"
+        }
+      ]
+    },
+    {
+      "id": "memory",
+      "goal": "Scoped retrieval and historical state projection",
+      "dependsOn": [
+        "runtime"
+      ],
+      "directions": [
+        "retrieval",
+        "lifecycle"
+      ],
+      "paths": [
+        "src/retrieval.cjs",
+        "src/views.cjs",
+        "src/history.cjs",
+        "src/lifecycle.cjs"
+      ],
+      "anchors": [
+        {
+          "path": "src/retrieval.cjs",
+          "kind": "function",
+          "name": "buildPacket"
+        }
+      ]
+    },
+    {
+      "id": "evaluation",
+      "goal": "Grounded semantic evaluation, repeatability, actual cost and latency",
+      "dependsOn": [
+        "memory",
+        "recovery"
+      ],
+      "directions": [
+        "risk-cost",
+        "judgment"
+      ],
+      "paths": [
+        "src/evaluation.cjs",
+        "src/benchmark.cjs",
+        "test/reference.cjs",
+        "test/experiment.cjs"
+      ],
+      "anchors": [
+        {
+          "path": "src/benchmark.cjs",
+          "kind": "function",
+          "name": "auditIndependentTrialArtifacts"
+        }
+      ]
+    },
+    {
+      "id": "rules",
+      "goal": "Source-grounded canonical rule operations",
+      "dependsOn": [
+        "runtime"
+      ],
+      "directions": [
+        "runtime",
+        "lifecycle"
+      ],
+      "paths": [
+        "src/d20-reference.cjs",
+        "src/d20-adapter.cjs",
+        "test/integrated-rules.cjs",
+        "docs/reference-components.md"
+      ],
+      "anchors": []
+    }
+  ],
+  "checkpoints": [
+    {
+      "id": "recovery",
+      "status": "Implemented structural recovery and local reference host",
+      "next": "Verify independent real delivery and resumed model behavior"
+    },
+    {
+      "id": "judgment",
+      "status": "Professional guidance and structured evaluation available",
+      "next": "Run blinded held-out behavior tests and human table review"
+    },
+    {
+      "id": "retrieval",
+      "status": "Scoped lexical and graph selection available",
+      "next": "Evaluate retrieval and response quality against full-history control"
+    },
+    {
+      "id": "runtime",
+      "status": "Reference host and partial d20 adapter integrated",
+      "next": "Exercise authenticated deployment, module adapters and actual conversation delivery"
+    },
+    {
+      "id": "lifecycle",
+      "status": "Event-derived world and belief lifecycle",
+      "next": "Test background changes, causal dependencies and delayed consequences"
+    },
+    {
+      "id": "risk-cost",
+      "status": "Exact usage arithmetic and trial audit implemented",
+      "next": "Obtain real telemetry and repeated representative trials"
+    },
+    {
+      "id": "maintenance",
+      "status": "Fixed-source plan and structural write audit",
+      "next": "Maintain frozen regressions, protect verifier and establish independent merge control"
+    }
+  ]
+}

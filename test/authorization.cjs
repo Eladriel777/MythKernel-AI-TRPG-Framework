@@ -1,0 +1,10 @@
+"use strict";
+const assert=require("node:assert/strict"),{authority,dispatch}=require("../src/authorization.cjs"),{memoryStore,createHost}=require("../src/host.cjs");
+let now=1000;const a=authority(Buffer.alloc(32,7),{now:()=>now}),store=memoryStore(),h=createHost(store,{randomInt:()=>8,verifyReceipt:()=>false,authorizeView:()=>false,verifySource:()=>false});
+const args=["Inspect"],status=h.status(),envelope=a.issue({principal:"player",session:"s",action:"open",status,args,lifetimeMs:1000});
+const run=(overrides={})=>dispatch(h,a,{principal:"player",session:"s",action:"open",args,envelope,...overrides});
+assert.throws(()=>run({args:["Different"]}));assert.throws(()=>run({principal:"other"}));assert.throws(()=>run({session:"other"}));
+assert.equal(h.status().revision,0);assert.equal(run().number,1);assert.throws(()=>run());assert.equal(h.status().revision,1);
+const spec={id:"check",kind:"check",mode:"normal",modifier:0,target:10},grant=a.issue({principal:"player",session:"s",action:"roll",status:h.status(),args:[spec],lifetimeMs:1000});
+now=2001;assert.throws(()=>dispatch(h,a,{principal:"player",session:"s",action:"roll",args:[spec],envelope:grant}));assert.equal(h.status().revision,1);
+console.log("PASS host-held signature, exact request scope, atomic revision, replay and expiry rejection");

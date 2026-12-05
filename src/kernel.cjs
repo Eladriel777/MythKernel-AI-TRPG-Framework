@@ -3,7 +3,7 @@ const {need,clone,digest,canonical,isObject}=require("./integrity.cjs");
 const {issueRoll,checkRoll,boundedResource}=require("./rules.cjs");
 const {createLifecycleItem,transitionLifecycle}=require("./lifecycle.cjs");
 const d20=require("./d20-adapter.cjs");
-const world=require("./world.cjs"),knowledge=require("./knowledge.cjs"),adventure=require("./adventure.cjs");
+const world=require("./world.cjs"),knowledge=require("./knowledge.cjs"),adventure=require("./adventure.cjs"),dice=require("./dice.cjs");
 const eventId=n=>"EV-"+String(n).padStart(6,"0");
 const idOK=x=>typeof x==="string"&&/^[a-zA-Z0-9_.:-]{1,100}$/.test(x)&&!["__proto__","constructor","prototype","public","gm"].includes(x);
 const nonempty=x=>typeof x==="string"&&x.trim().length>0;
@@ -19,6 +19,7 @@ function reducer(state,event,knownIds,ctx){
   if(event.type.startsWith("world."))return world.apply(s,event);
   if(event.type.startsWith("knowledge."))return knowledge.apply(s,event,ctx);
   if(event.type.startsWith("adventure."))return adventure.apply(s,event,ctx);
+  if(event.type.startsWith("dice."))return dice.apply(s,event,ctx);
   switch(event.type){
     case "actor.create":
       exact(p,"id,name,resources");need(idOK(p.id)&&!own(s.actors,p.id)&&nonempty(p.name)&&isObject(p.resources),"Invalid actor");
@@ -92,7 +93,7 @@ function replay(log){
   for(const [i,t] of log.turns.entries()){
     exact(t,"number,input,reply,events,rolls,sources,receipt,previousHead,hash");
     need(t.number===i+1&&t.previousHead===head&&nonempty(t.input)&&nonempty(t.reply)&&Array.isArray(t.events)&&Array.isArray(t.rolls)&&Array.isArray(t.sources),"Invalid turn");
-    const seen=new Set();for(const r of t.rolls){checkRoll(r);need(!seen.has(r.spec.id),"Duplicate roll");seen.add(r.spec.id);}
+    dice.validateRows(t.rolls,t.input);const seen=new Set();for(const r of t.rolls){checkRoll(r);need(!seen.has(r.spec.id),"Duplicate roll");seen.add(r.spec.id);}
     const {hash,...unsigned}=t;need(hash===digest(unsigned),"Turn hash mismatch");
     const candidate={number:t.number,input:t.input,reply:t.reply,events:t.events,rolls:t.rolls,sources:t.sources,previousHead:t.previousHead};
     need(t.receipt?.candidateDigest===digest(candidate),"Receipt candidate mismatch");
@@ -100,7 +101,7 @@ function replay(log){
     t.sources.forEach(sourceRef);
     const ctx={rolls:t.rolls,sources:t.sources,used:new Set(),input:t.input,startIndex:events.length};const turnBefore=state;
     for(const e of t.events){state=verifyEvent(state,events,e,ctx);events.push(clone(e));}
-    adventure.checkTurn(turnBefore,state,t.events);head=hash;
+    adventure.checkTurn(turnBefore,state,t.events);dice.checkTurn(turnBefore,state,t.events);head=hash;
   }
   need(log.head===head,"Ledger HEAD mismatch");return {state,events,head,turns:log.turns.length};
 }
@@ -110,20 +111,24 @@ function openTurn(log,input){
 }
 function checkPending(log,pending){
   const r=replay(log);need(pending?.schemaVersion===1&&pending.head===r.head&&pending.number===r.turns+1&&nonempty(pending.input)&&isObject(pending.rollLocks)&&Array.isArray(pending.candidates)&&Array.isArray(pending.rejected),"Stale or invalid pending turn");
-  for(const [id,r] of Object.entries(pending.rollLocks)){checkRoll(r);need(id===r.spec.id,"Roll lock identity mismatch");}return r;
+  for(const [id,r] of Object.entries(pending.rollLocks)){checkRoll(r);need(id===r.spec.id,"Roll lock identity mismatch");}dice.validateRows(Object.values(pending.rollLocks),pending.input,{ordered:false});return r;
 }
 function lockRoll(log,pending,spec,randomInt){
-  checkPending(log,pending);const p=clone(pending),r=issueRoll(p.rollLocks,spec,randomInt);p.rollLocks[r.spec.id]=r;return {pending:p,roll:clone(r)};
+  checkPending(log,pending);need(!pending.batchSession,"Use the batch interface for a batch-locked turn");const p=clone(pending),r=issueRoll(p.rollLocks,spec,randomInt);p.rollLocks[r.spec.id]=r;return {pending:p,roll:clone(r)};
 }
+function lockBatch(log,pending,request,randomInt){const r=checkPending(log,pending);return dice.issueBatch(pending,request,r.state,randomInt);}
+function handoffBatch(log,pending,request,verify){checkPending(log,pending);return dice.handoff(pending,request,verify);}
 function sourceRef(s){exact(s,"id,locator,contentDigest");need(nonempty(s.id)&&nonempty(s.locator)&&/^[a-f0-9]{40,64}$/.test(s.contentDigest),"Invalid source reference");}
 function stage(log,pending,draft){
   const r=checkPending(log,pending);exact(draft,"reply,proposals,rollIds,sources");
   need(nonempty(draft.reply)&&Array.isArray(draft.proposals)&&Array.isArray(draft.rollIds)&&new Set(draft.rollIds).size===draft.rollIds.length&&Array.isArray(draft.sources),"Invalid draft");
   draft.sources.forEach(sourceRef);
   const rolls=draft.rollIds.map(id=>clone(requireRef(pending.rollLocks,id,"issued roll")));
+  if(pending.batchSession){need(rolls.length===Object.keys(pending.rollLocks).length,"Candidate must account for the entire issued batch pool");dice.validateRows(rolls,pending.input);}
+  else dice.validateRows(rolls,pending.input);
   let state=r.state,history=r.events.slice(),events=[];const ctx={rolls,sources:draft.sources,used:new Set(),input:pending.input,startIndex:history.length};
   for(const proposal of draft.proposals){need(proposal.type!=="turn.anchor","Turn anchors are host-generated");const x=makeEvent(state,history,proposal,ctx);state=x.state;history.push(x.event);events.push(x.event);}
-  const anchor=makeEvent(state,history,{type:"turn.anchor",payload:{inputDigest:digest(pending.input),replyDigest:digest(draft.reply)},audience:[],sources:[],reason:"Bind exact raw conversation to confirmed ledger"});events.push(anchor.event);adventure.checkTurn(r.state,state,events);
+  const anchor=makeEvent(state,history,{type:"turn.anchor",payload:{inputDigest:digest(pending.input),replyDigest:digest(draft.reply)},audience:[],sources:[],reason:"Bind exact raw conversation to confirmed ledger"});events.push(anchor.event);adventure.checkTurn(r.state,state,events);dice.checkTurn(r.state,state,events);
   const body={number:pending.number,input:pending.input,reply:draft.reply,events,rolls,sources:clone(draft.sources),previousHead:r.head};
   const candidate={...body,digest:digest(body)},p=clone(pending);
   if(!p.candidates.some(c=>c.digest===candidate.digest))p.candidates.push(candidate);
@@ -137,9 +142,10 @@ function confirm(log,pending,receipt,verifyReceipt){
   // Revalidate candidate against canonical history and all persisted roll locks.
   let state=r.state,history=r.events.slice();const ctx={rolls:body.rolls,sources:body.sources,used:new Set(),input:body.input,startIndex:history.length};for(const e of body.events){state=verifyEvent(state,history,e,ctx);history.push(e);}
   for(const roll of body.rolls){checkRoll(roll);need(canonical(roll)===canonical(requireRef(pending.rollLocks,roll.spec.id,"locked roll")),"Candidate uses altered roll");}
-  body.sources.forEach(sourceRef);
+  if(pending.batchSession)need(body.rolls.length===Object.keys(pending.rollLocks).length,"Candidate omits issued dice");
+  dice.validateRows(body.rolls,body.input);body.sources.forEach(sourceRef);
   need(verifyReceipt(clone(receipt),clone(c))===true,"Host did not verify delivery and acceptance");
-  const t={...body,receipt:clone(receipt)},entry={...t,hash:digest(t)};
+  const t={...body,receipt:{...clone(receipt),...(pending.batchHandoffs?{batchHandoffs:clone(pending.batchHandoffs)}:{})}},entry={...t,hash:digest(t)};
   const next={schemaVersion:1,turns:[...clone(log.turns),entry],head:entry.hash};
   replay(next);return next;
 }
@@ -148,4 +154,4 @@ function historicalPrefix(log,turns){
   const rows=clone(log.turns.slice(0,turns));return {schemaVersion:1,turns:rows,head:rows.at(-1)?.hash??null};
 }
 function recovery(log,expectedHead){const r=replay(log);need(r.head===expectedHead,"Recovery head mismatch");return {head:r.head,stateDigest:digest(r.state),turns:r.turns,eventCount:r.events.length,state:r.state};}
-module.exports={genesis,replay,openTurn,lockRoll,stage,reject,confirm,recovery,historicalPrefix,initialState};
+module.exports={genesis,replay,openTurn,lockRoll,lockBatch,handoffBatch,stage,reject,confirm,recovery,historicalPrefix,initialState};

@@ -38,6 +38,8 @@ function createHost(store,policy){
     status(){const d=read();return {revision:d.revision,head:d.log.head,confirmedTurns:d.log.turns.length,hasPending:d.pending!==null,candidates:d.pending?.candidates.map(c=>({digest:c.digest,rejected:d.pending.rejected.includes(c.digest)}))??[]};},
     open(input){return mutate(d=>{need(d.pending===null,"Resolve existing pending turn first");return {patch:{pending:k.openTurn(d.log,input)},value:{number:d.log.turns.length+1}};});},
     roll(spec){return mutate(d=>{const r=k.lockRoll(d.log,active(d),spec,policy.randomInt);return {patch:{pending:r.pending},value:r.roll};});},
+    rollBatch(request){return mutate(d=>{const r=k.lockBatch(d.log,active(d),request,policy.randomInt);return {patch:{pending:r.pending},value:r.rolls};});},
+    handoffBatch(request){return mutate(d=>{const p=k.handoffBatch(d.log,active(d),request,policy.verifyHandoff);return {patch:{pending:p},value:{session:p.batchSession}};});},
     stage(draft){return mutate(d=>{
       need(Array.isArray(draft.sources)&&draft.sources.every(s=>policy.verifySource(clone(s))===true),"Unverified external source");
       const r=k.stage(d.log,active(d),draft);
@@ -57,7 +59,7 @@ function createHost(store,policy){
     recordSide(exchange){return mutate(d=>{need(typeof policy.verifySide==="function"&&policy.verifySide(clone(exchange))===true,"Side exchange not independently verified");const side=continuity.appendSide(d.side??[],exchange,d.log.head);return {patch:{side},value:{number:side.length,hash:side.at(-1).hash}};});},
     recoveryPlan(request,registry){return continuity.prepareRecovery(read(),request,registry);},
     authorized(action,arg,guard){
-      need(!activeGuard&&["open","roll","stage","reject","confirm","recordSide"].includes(action)&&typeof guard==="function","Invalid authorized dispatch");
+      need(!activeGuard&&["open","roll","rollBatch","handoffBatch","stage","reject","confirm","recordSide"].includes(action)&&typeof guard==="function","Invalid authorized dispatch");
       activeGuard=guard;try{return api[action](arg);}finally{activeGuard=null;}
     },
     recover(expectedHead){const d=read(),r=k.recovery(d.log,expectedHead);return {head:r.head,stateDigest:r.stateDigest,turns:r.turns,eventCount:r.eventCount,hasPending:d.pending!==null};}

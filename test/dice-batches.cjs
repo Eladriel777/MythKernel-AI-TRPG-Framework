@@ -1,0 +1,31 @@
+"use strict";
+const k=require("../src/kernel.cjs"),dice=require("../src/dice.cjs"),{canonical}=require("../src/integrity.cjs");
+const ok=x=>{if(!x)throw Error("Assertion failed")},eq=(a,b)=>ok(canonical(a)===canonical(b)),throws=f=>{let yes=false;try{f()}catch{yes=true}ok(yes)};
+let log=k.genesis();
+const ev=(type,payload,audience=[])=>({type,payload,audience,sources:[],reason:"Synthetic"});
+function stage(p,proposals,rollIds){return k.stage(log,p,{reply:"Result",proposals,rollIds,sources:[]});}
+function commit(p,proposals,rollIds=[]){const r=stage(p,proposals,rollIds);log=k.confirm(log,r.pending,{candidateDigest:r.candidate.digest},()=>true);return k.replay(log).state;}
+const spec={id:"check",kind:"attack",mode:"normal",modifier:2,target:10,actorId:"a",purpose:"fictional-check"};
+commit(k.openTurn(log,"Prepare"),[ev("actor.create",{id:"a",name:"One",resources:{}},["public"]),ev("dice.request-check",{spec,reason:"An announced check"},["public"])]);
+const p=k.openTurn(log,"Roll"),item=(spec,visibility="public",dependsOn=null)=>({spec,visibility,reason:"Synthetic reason",dependsOn});
+const hidden={id:"hidden",kind:"check",mode:"normal",modifier:0,target:10};
+const request={id:"batch1",session:"s1",items:[item(spec),item(hidden,"gm")]};
+throws(()=>k.lockBatch(log,p,{...request,items:[item(hidden,"gm")]},()=>20));
+let a=k.lockBatch(log,p,request,()=>20);eq(a.rolls.map(x=>x.faces),[[20],[20]]);
+eq(k.lockBatch(log,a.pending,request,()=>1).rolls,a.rolls);throws(()=>k.lockBatch(log,a.pending,{...request,items:[item(spec)]},()=>1));
+const damage={id:"extra",kind:"extra",count:2,sides:6,modifier:1,purpose:"Synthetic effect"};
+const req2={id:"batch2",session:"s1",items:[item(damage,"public",{id:"check",outcome:"critical"})]};
+throws(()=>k.lockBatch(log,a.pending,{...req2,items:[item(damage,"public",{id:"hidden",outcome:"success"})]},()=>4));
+throws(()=>k.lockBatch(log,a.pending,{...req2,items:[item(damage,"public",{id:"check",outcome:"ordinary-hit"})]},()=>4));
+a=k.lockBatch(log,a.pending,req2,()=>4);eq(a.rolls[0].result.total,9);
+throws(()=>stage(a.pending,[],["check","hidden","extra"]));
+throws(()=>stage(a.pending,[ev("dice.resolve-check",{rollId:"check"})],["check","extra"]));
+throws(()=>stage(a.pending,[ev("dice.resolve-check",{rollId:"check"})],["extra","check","hidden"]));
+const transfer={from:"s1",to:"s2",reason:"Verified recovery",recoveryDigest:"a".repeat(40)};
+throws(()=>k.handoffBatch(log,a.pending,transfer,()=>false));
+const recovered=k.handoffBatch(log,a.pending,transfer,()=>true);eq(recovered.batchSession,"s2");
+const d=stage(recovered,[ev("dice.resolve-check",{rollId:"check"})],["check","hidden","extra"]);
+throws(()=>k.lockBatch(log,d.pending,{id:"later",session:"s2",items:[item({...damage,id:"later"})]},()=>1));
+log=k.confirm(log,d.pending,{candidateDigest:d.candidate.digest},()=>true);
+ok(!Object.hasOwn(k.replay(log).state,"pendingCheck"));eq(log.turns.at(-1).receipt.batchHandoffs,[transfer]);eq(dice.publicRows(log.turns.at(-1).rolls).map(r=>r.spec.id),["check","extra"]);
+console.log("PASS conditional dice batches, visibility, idempotent requests, pending checks and handoff");

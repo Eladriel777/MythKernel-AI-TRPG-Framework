@@ -1,7 +1,5 @@
 # MythKernel · AI TRPG Framework
 
-![MythKernel — persistent AI game mastering](docs/mythkernel.svg)
-
 [![CI](https://github.com/Eladriel777/MythKernel-AI-TRPG-Framework/actions/workflows/test.yml/badge.svg)](https://github.com/Eladriel777/MythKernel-AI-TRPG-Framework/actions/workflows/test.yml) [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) ![Node.js 20+](https://img.shields.io/badge/Node.js-20%2B-43853d) ![Experimental](https://img.shields.io/badge/status-experimental-d4a45a)
 
 **Give an AI Game Master a world it can remember — and a campaign state it can verify.**

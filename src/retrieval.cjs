@@ -189,12 +189,10 @@ function retrieve(records, query, options = {}) {
 const {canonical,digest,clone}=require("./integrity.cjs");
 const audienceAllows=(audience,view)=>view.role==="gm"||audience.includes("public")||audience.includes(view.actorId);
 function checkView(view){need(view&&["gm","actor","player"].includes(view.role)&&(view.role==="gm"||typeof view.actorId==="string"&&view.actorId),"Invalid perspective");}
-function buildPacket(input){
-  const {records,events,view,query="",requiredIds=[],maxRecords=40,maxCharacters=24000,maxTokens,tokenCounter,temporal={},strategy="hybrid",lexicalCache=null,semanticRanking=null}=input;
+function rankCandidates(input){
+  const {records,events,view,query="",requiredIds=[],temporal={},strategy="hybrid",lexicalCache=null}=input;
   checkView(view);
   need(Array.isArray(records)&&Array.isArray(events)&&Array.isArray(requiredIds)&&new Set(requiredIds).size===requiredIds.length,"Invalid records/events/required IDs");
-  need(Number.isSafeInteger(maxRecords)&&maxRecords>=0&&Number.isSafeInteger(maxCharacters)&&maxCharacters>=0,"Invalid packet budget");
-  if(maxTokens!==undefined)need(Number.isSafeInteger(maxTokens)&&maxTokens>=0,"Invalid token budget");
   const byId=new Map(events.map(e=>[e.id,e]));need(byId.size===events.length,"Duplicate event ID");
   function sources(row){
     if(!Array.isArray(row.sourceIds)||!row.sourceIds.length)return null;
@@ -214,7 +212,16 @@ function buildPacket(input){
     const refs=sources(r);if(!refs)continue;
     filtered.set(r.id,{id:r.id,text:r.text,kind:r.kind||"memory",priority:0,links:r.links||[],linkTypes:r.linkTypes||{},metadata:{eventIds:refs.map(x=>x.id),temporalSourceComplete:true},sourceRefs:refs});
   }
-  let ranking=retrieve(filtered,query,{strategy,temporal,requiredRecordIds:requiredIds,lexicalCache,cacheScope:canonical(view)});
+  const postings=new Map();for(const [id,r] of filtered)for(const source of r.sourceRefs){if(!postings.has(source.id))postings.set(source.id,[]);postings.get(source.id).push(id);}
+  filtered.weakPostings=buildWeakPostings(filtered,[["shared-source",postings]]);
+  const ranking=retrieve(filtered,query,{strategy,temporal,requiredRecordIds:requiredIds,lexicalCache,cacheScope:canonical(view)});
+  need(requiredIds.every(id=>ranking.some(r=>r.id===id)),"Required context unavailable in permitted perspective or time window");return ranking;
+}
+function buildPacket(input){
+  const {view,requiredIds=[],maxRecords=40,maxCharacters=24000,maxTokens,tokenCounter,semanticRanking=null}=input;
+  need(Number.isSafeInteger(maxRecords)&&maxRecords>=0&&Number.isSafeInteger(maxCharacters)&&maxCharacters>=0,"Invalid packet budget");
+  if(maxTokens!==undefined)need(Number.isSafeInteger(maxTokens)&&maxTokens>=0,"Invalid token budget");
+  let ranking=rankCandidates(input);
   if(semanticRanking!==null){
     need(Array.isArray(semanticRanking)&&new Set(semanticRanking).size===semanticRanking.length&&semanticRanking.every(id=>ranking.some(r=>r.id===id)),"Semantic ranking contains unavailable records");
     const fused=reciprocalRankFusion([ranking.filter(r=>r.score>0).map(r=>r.id),semanticRanking]);
@@ -236,4 +243,4 @@ function buildPacket(input){
   }
   return {status:overflow?"mandatory-overflow":maxTokens!==undefined&&tokens===null?"tokenizer-unavailable":"ready",view:clone(view),text:body,digest:digest(body),selectedIds:selected.map(r=>r.id),characters:body.length,tokens};
 }
-module.exports={tokenize,bm25ReferenceScores,createLexicalCache,bm25Scores,buildWeakPostings,reciprocalRankFusion,retrieve,buildPacket,audienceAllows};
+module.exports={tokenize,bm25ReferenceScores,createLexicalCache,bm25Scores,buildWeakPostings,reciprocalRankFusion,retrieve,rankCandidates,buildPacket,audienceAllows};

@@ -3,7 +3,7 @@ const crypto=require("node:crypto");
 const {need,canonical,clone,digest,isObject}=require("./integrity.cjs");
 const nonempty=x=>typeof x==="string"&&x.trim().length>0;
 const requestDigest=args=>crypto.createHash("sha256").update(canonical(args),"utf8").digest("hex");
-const ACTIONS=new Set(["open","roll","stage","reject","confirm","recordSide"]);
+const ACTIONS=new Set(["open","roll","rollBatch","handoffBatch","stage","reject","confirm","recordSide"]);
 function authority(key,{now=()=>Date.now(),maxLifetimeMs=300000}={}){
   need(Buffer.isBuffer(key)&&key.length>=32&&Number.isSafeInteger(maxLifetimeMs)&&maxLifetimeMs>0,"Use a host-held key of at least 32 bytes");
   key=Buffer.from(key);

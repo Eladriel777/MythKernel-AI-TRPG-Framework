@@ -91,11 +91,11 @@ function replay(log){
   exact(log,"schemaVersion,turns,head");need(log.schemaVersion===1&&Array.isArray(log.turns),"Unsupported ledger");
   let state=initialState(),events=[],head=null;
   for(const [i,t] of log.turns.entries()){
-    exact(t,"number,input,reply,events,rolls,sources,receipt,previousHead,hash");
+    exact(t,"number,input,reply,events,rolls,sources,receipt,previousHead,hash"+(own(t,"delivery")?",delivery":""));if(own(t,"delivery"))validateDelivery(t.delivery);
     need(t.number===i+1&&t.previousHead===head&&nonempty(t.input)&&nonempty(t.reply)&&Array.isArray(t.events)&&Array.isArray(t.rolls)&&Array.isArray(t.sources),"Invalid turn");
     dice.validateRows(t.rolls,t.input);const seen=new Set();for(const r of t.rolls){checkRoll(r);need(!seen.has(r.spec.id),"Duplicate roll");seen.add(r.spec.id);}
     const {hash,...unsigned}=t;need(hash===digest(unsigned),"Turn hash mismatch");
-    const candidate={number:t.number,input:t.input,reply:t.reply,events:t.events,rolls:t.rolls,sources:t.sources,previousHead:t.previousHead};
+    const candidate={number:t.number,input:t.input,reply:t.reply,events:t.events,rolls:t.rolls,sources:t.sources,previousHead:t.previousHead,...(own(t,"delivery")?{delivery:t.delivery}:{})};
     need(t.receipt?.candidateDigest===digest(candidate),"Receipt candidate mismatch");
     const anchor=t.events.at(-1);need(anchor?.type==="turn.anchor"&&t.events.filter(e=>e.type==="turn.anchor").length===1&&canonical(anchor.payload)===canonical({inputDigest:digest(t.input),replyDigest:digest(t.reply)}),"Missing or inconsistent raw-turn anchor");
     t.sources.forEach(sourceRef);
@@ -119,8 +119,9 @@ function lockRoll(log,pending,spec,randomInt){
 function lockBatch(log,pending,request,randomInt){const r=checkPending(log,pending);return dice.issueBatch(pending,request,r.state,randomInt);}
 function handoffBatch(log,pending,request,verify){checkPending(log,pending);return dice.handoff(pending,request,verify);}
 function sourceRef(s){exact(s,"id,locator,contentDigest");need(nonempty(s.id)&&nonempty(s.locator)&&/^[a-f0-9]{40,64}$/.test(s.contentDigest),"Invalid source reference");}
+function validateDelivery(d){exact(d,"packetDigest,responseDigest,reviewDigest,transportId");need([d.packetDigest,d.responseDigest,d.reviewDigest].every(x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x))&&nonempty(d.transportId),"Invalid delivery metadata");}
 function stage(log,pending,draft){
-  const r=checkPending(log,pending);exact(draft,"reply,proposals,rollIds,sources");
+  const r=checkPending(log,pending);exact(draft,"reply,proposals,rollIds,sources"+(own(draft,"delivery")?",delivery":""));if(own(draft,"delivery"))validateDelivery(draft.delivery);
   need(nonempty(draft.reply)&&Array.isArray(draft.proposals)&&Array.isArray(draft.rollIds)&&new Set(draft.rollIds).size===draft.rollIds.length&&Array.isArray(draft.sources),"Invalid draft");
   draft.sources.forEach(sourceRef);
   const rolls=draft.rollIds.map(id=>clone(requireRef(pending.rollLocks,id,"issued roll")));
@@ -129,7 +130,7 @@ function stage(log,pending,draft){
   let state=r.state,history=r.events.slice(),events=[];const ctx={rolls,sources:draft.sources,used:new Set(),input:pending.input,startIndex:history.length};
   for(const proposal of draft.proposals){need(proposal.type!=="turn.anchor","Turn anchors are host-generated");const x=makeEvent(state,history,proposal,ctx);state=x.state;history.push(x.event);events.push(x.event);}
   const anchor=makeEvent(state,history,{type:"turn.anchor",payload:{inputDigest:digest(pending.input),replyDigest:digest(draft.reply)},audience:[],sources:[],reason:"Bind exact raw conversation to confirmed ledger"});events.push(anchor.event);adventure.checkTurn(r.state,state,events);dice.checkTurn(r.state,state,events);
-  const body={number:pending.number,input:pending.input,reply:draft.reply,events,rolls,sources:clone(draft.sources),previousHead:r.head};
+  const body={number:pending.number,input:pending.input,reply:draft.reply,events,rolls,sources:clone(draft.sources),previousHead:r.head,...(own(draft,"delivery")?{delivery:clone(draft.delivery)}:{})};
   const candidate={...body,digest:digest(body)},p=clone(pending);
   if(!p.candidates.some(c=>c.digest===candidate.digest))p.candidates.push(candidate);
   return {pending:p,candidate:clone(candidate),previewState:state};

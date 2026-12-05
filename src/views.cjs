@@ -1,7 +1,8 @@
 "use strict";
 const {replay}=require("./kernel.cjs");
 const {need,clone}=require("./integrity.cjs");
-const {audienceAllows,buildPacket}=require("./retrieval.cjs");
+const {audienceAllows,buildPacket,rankCandidates}=require("./retrieval.cjs");
+const semantic=require("./semantic.cjs");
 function project(log,view){
   need(view&&["gm","actor","player"].includes(view.role),"Unknown perspective");
   const {state:s,events,head}=replay(log);
@@ -14,6 +15,8 @@ function project(log,view){
     add("actor:"+id,a.name+(visibleUpdates?" "+JSON.stringify(a.resources)+(gm&&a.d20?" "+JSON.stringify(a.d20):""):""),a.audience,visibleUpdates?a.sourceIds:[a.sourceIds[0]],"actor");
   }
   for(const [id,a] of Object.entries(s.actors))for(const [key,n] of Object.entries(a.notes??{}))if(n.status==="current"&&allowed(n.audience))add("note:"+id+":"+key,n.category+": "+n.text,n.audience,n.sourceIds,"character-note");
+  if(gm&&s.pendingCheck)add("pending-check",JSON.stringify(s.pendingCheck),[],[s.pendingCheck.sourceEvent],"pending-check");
+  if(gm&&s.adventure)add("adventure:"+s.adventure.manifest.id,JSON.stringify({phase:s.adventure.phase,finished:s.adventure.finished,progress:s.adventure.progress}),[],[s.adventure.lastReview??events.find(e=>e.type==="adventure.install").id],"adventure");
   if(gm&&s.scene)add("scene:"+s.scene.id,JSON.stringify(s.scene),[],s.scene.sourceIds,"scene");
   if(gm)for(const [id,p] of Object.entries(s.processes??{}))if(p.status==="pending")add("process:"+id,JSON.stringify(p),[],p.sourceIds,"world-process");
   if(gm&&s.encounter){const refs=events.filter(e=>e.type.startsWith("d20.")&&e.id>=s.encounter.id).map(e=>e.id);add("encounter:"+s.encounter.id,JSON.stringify(s.encounter),[],refs,"encounter");}
@@ -36,4 +39,10 @@ function contextFor(log,view,options={}){
   const packet=buildPacket({...options,records,events,view});
   return {...packet,head};
 }
-module.exports={contextFor};
+function prepareSemantic(log,view,options={}){
+  const {head,records,events}=project(log,view),query=options.query??"",requiredIds=options.requiredIds??[];
+  const ranking=rankCandidates({...options,records,events,view,query,requiredIds,strategy:"bm25"});
+  return semantic.prepare(head,view,query,requiredIds,ranking,options.temporal??{});
+}
+function rankSemantic(log,view,options,embedding){return semantic.rank(prepareSemantic(log,view,options),embedding);}
+module.exports={contextFor,prepareSemantic,rankSemantic};

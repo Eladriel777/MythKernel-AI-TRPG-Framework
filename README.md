@@ -1,25 +1,63 @@
 # MythKernel · AI TRPG Framework
 
-**An open architecture for persistent AI game mastering.**
+![MythKernel — persistent AI game mastering](docs/mythkernel.svg)
 
-MythKernel separates the creative craft of tabletop role-playing from mechanical validation and durable state. It is a model-agnostic, dependency-free CommonJS framework with an optional local reference host. Campaigns, rulebooks, model providers and player preferences are supplied by integrators.
+[![CI](https://github.com/Eladriel777/MythKernel-AI-TRPG-Framework/actions/workflows/test.yml/badge.svg)](https://github.com/Eladriel777/MythKernel-AI-TRPG-Framework/actions/workflows/test.yml) [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) ![Node.js 20+](https://img.shields.io/badge/Node.js-20%2B-43853d) ![Experimental](https://img.shields.io/badge/status-experimental-d4a45a)
+
+**Give an AI Game Master a world it can remember — and a campaign state it can verify.**
+
+MythKernel is an open-source, model-agnostic framework for AI Dungeon Masters (DMs), Game Masters (GMs), and long-running tabletop role-playing games (TTRPGs / TRPGs). It combines an event-sourced campaign engine, long-term agent memory, character-scoped knowledge, rule-grounded state transitions, and context engineering. Its deterministic core has no third-party runtime dependencies.
+
+**Who it's for:** developers building AI-powered tabletop RPG tools, researchers studying long-context agents and persistent worlds, and integrators experimenting with reliable AI-assisted campaigns. It is infrastructure, not a ready-to-play chatbot or a full D&D rules engine.
 
 [中文介绍](docs/README.zh-CN.md) · [Architecture](docs/architecture.md) · [Integration](docs/host-integration.md) · [GM practice](docs/game-mastering.md) · [Scope](docs/portability.md)
 
+## Why MythKernel?
+
+Long-running AI campaigns face several recurring problems: forgotten facts, inconsistent resources, characters knowing things they never learned, and regenerated replies accidentally changing history.
+
+| Problem | Architectural response |
+| --- | --- |
+| A regeneration changes the outcome | Lock dice, isolate draft turns, confirm the exact accepted reply |
+| Long sessions lose earlier decisions | Replay canonical events, recover raw history, retrieve scoped evidence |
+| NPCs become omniscient | Separate objective world facts from each character's acquired beliefs |
+| A model invents mechanical changes | Validate typed state transitions against resources and declared sources |
+| Context grows without bounds | Mandatory dependency closure, hybrid retrieval, exact serialized budgets |
+| Reliability claims are hard to evaluate | Synthetic regressions, frozen baselines and repeatable evaluation contracts |
+
 ## Quick start
 
-Requires Node.js 20+ and Git. From a local checkout:
+Requires Node.js 20+ and Git. No API key or dependency installation is needed.
 
 ```sh
-npm test
+git clone https://github.com/Eladriel777/MythKernel-AI-TRPG-Framework.git
+cd MythKernel-AI-TRPG-Framework
 npm run demo
-npm run cold-start
-npm run audit
+npm test
 ```
+
+The demo issues a locked check, stages an outcome, confirms it with a synthetic acceptance receipt, retrieves character-visible context, and replays the confirmed ledger. The result varies with the dice; the same issued roll remains locked. For contributors, `npm run test:frozen`, `npm run cold-start` and `npm run audit` provide additional checks.
 
 The demo uses original fictional data and synthetic acceptance. No paid API, credentials or external model are required for the deterministic core. For real play, supply authenticated host policies, legally usable source material and a model or human GM.
 
 ## Architecture
+
+```mermaid
+flowchart TD
+    A[Player input] --> H[Trusted host]
+    L[(Confirmed event ledger)] --> C[Scoped context and source retrieval]
+    H --> C
+    C --> M[Model or human GM]
+    H --> R[Locked dice]
+    R --> M
+    M --> D[Proposed narrative and typed events]
+    D --> K[Deterministic validation]
+    K --> P[Isolated candidate]
+    P --> V[Delivery and acceptance]
+    V --> L
+```
+
+The host supplies independent authorization and acceptance evidence. The model proposes narration and operations; the kernel enforces the supported structural invariants.
 
 | Layer | Implemented capabilities |
 | --- | --- |
@@ -42,6 +80,10 @@ The demo uses original fictional data and synthetic acceptance. No paid API, cre
 ## Status: 0.2.1 experimental
 
 A functional generalized architecture, not a finished game application or a complete ruleset implementation. Local persistence and runtime contracts are implemented; independently authenticated production deployment, actual provider adapters, full rules coverage and real model/human campaign evaluation remain open. See [portability and acceptance scope](docs/portability.md). Passing structural tests does not demonstrate excellent GM behavior.
+
+## Contribute
+
+Useful contributions include synthetic failure cases, independent model evaluations, source adapters, rules adapters, documentation and integration examples. [Open an issue](https://github.com/Eladriel777/MythKernel-AI-TRPG-Framework/issues/new) with a concrete scenario or read [the contribution guide](CONTRIBUTING.md). If the architecture is useful to your research or development, a star helps others discover it.
 
 ## License
 

@@ -26,6 +26,7 @@ The demo uses entirely original fictional data. It is a local example of the ker
 - Exact serialized context budgeting, lifecycle transitions, bounded resources, d20 arithmetic and expiring effects.
 - Exact decimal token pricing, retrieval metrics, repeated-trial evaluation and risk-scenario tools.
 - [Reference host](docs/reference-host.md) with revision CAS, local file persistence, source registry and raw dialogue retrieval.
+- [Reference rule arithmetic and experiment audit](docs/reference-components.md): typed damage, health and death transitions, turn economy, movement, rest/payment arithmetic, semantic error scoring, preregistered trials, source-artifact and reviewer coverage checks.
 
 ## Status: 0.1 experimental architecture
 

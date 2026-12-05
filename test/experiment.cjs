@@ -1,0 +1,16 @@
+"use strict";
+const assert=require("node:assert/strict"),crypto=require("node:crypto"),b=require("../src/benchmark.cjs");
+const hash=x=>crypto.createHash("sha256").update(x,"utf8").digest("hex");
+const input={head:"a".repeat(40),experimentId:"synthetic-matrix",kind:"dm-behavior",contractVersion:2,repeats:1,cases:[{id:"scene",scenario:"A visitor knocks.",variant:"A visitor calls out.",rubric:"Not sent to model."}],conditions:[{id:"baseline",modelId:"fixture",modelVersion:"fixture-v1",promptVersion:"p1",prompt:"Respond to the scene.",delivery:{mode:"scenario-only"}}]};
+const plan=b.planIndependentTrials(input);assert.equal(plan.expectedCount,2);assert.ok(plan.trials.every(t=>!t.requestText.includes("rubric")));
+const artifacts=plan.trials.map((t,i)=>({trialId:t.trialId,requestText:t.requestText,executionId:"run-"+i,status:"completed",outputText:"Synthetic output",outputSha256:hash("Synthetic output"),delivery:{status:"observed",transportRequestId:"transport-"+i,observedModelVersion:"fixture-v1",initialInputText:t.initialInputText,initialInputSha256:t.initialInputSha256,traceText:"synthetic transport record",traceSha256:hash("synthetic transport record")}}));
+const audit=b.auditIndependentTrialArtifacts(input,artifacts);assert.equal(audit.allCompleted,true);
+assert.equal(b.auditIndependentTrialArtifacts(input,artifacts.slice(0,1)).coverageComplete,false);
+assert.throws(()=>b.auditIndependentTrialArtifacts(input,[{...artifacts[0],outputText:"changed"}]));
+const reviews=plan.trials.map((t,i)=>({trialId:t.trialId,caseId:t.caseId,variant:t.variant,conditionId:t.conditionId,modelId:t.modelId,runId:"run-"+i,reviewerId:"reviewer",outputSha256:artifacts[i].outputSha256,criticalErrors:[],evidence:["synthetic evidence"],judgment:2,execution:2,naturalness:1}));
+assert.equal(b.auditBehaviorTrialReviews(input,artifacts,["reviewer"],reviews).complete,true);
+assert.equal(b.auditBehaviorTrialReviews(input,artifacts,["reviewer"],reviews.slice(0,1)).complete,false);
+const budget={mode:"research-experiment",head:input.head,experimentId:input.experimentId,currency:"USD",maxCostExact:"1",maxRequests:2,conditions:[{id:"baseline",provider:"fixture",maxRequestsPerTrial:1,maxInputTokens:100,maxOutputTokens:50,price:{currency:"USD",provider:"fixture",model:"fixture-v1",snapshotId:"synthetic",sourceUrl:"https://example.invalid/prices",effectiveAt:"2026-01-01",inputPerMillion:"1",cachedInputPerMillion:"0.5",outputPerMillion:"2"}}]};
+assert.equal(b.planPaidTrialBudget(input,budget).reservedCostExact,"0.0004");
+assert.equal(b.planPaidTrialBudget(input,{...budget,maxRequests:1}).decision,"BLOCK");
+console.log("PASS fixed experiment matrix, raw artifact audit, review coverage and exact budget gate");

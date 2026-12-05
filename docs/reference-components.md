@@ -1,0 +1,26 @@
+# Reference rules and experiment components
+
+The portable components in this document supplement the original generic kernel. They preserve useful rule and evaluation arithmetic without embedding any specific campaign, player, adventure, class profile or proprietary source text.
+
+## D20 reference rules
+
+src/d20-reference.cjs is an optional set of pure deterministic functions. It is not a complete D&D rules engine and is not yet wired into the canonical kernel reducer as a full adapter.
+
+- typedDamage: applies explicitly registered unconditional immunities, resistances and vulnerabilities to disjoint damage components.
+- healthTransition: temporary HP, HP bounds, damage, healing, zero-HP transitions, massive damage, concentration check arithmetic and explicit temporary HP replacement.
+- deathSave: natural 1 and 20, success/failure counters, stable/dead states and duplicate-turn rejection.
+- restResources: explicit per-resource recovery policy; missing policies stay unknown.
+- spellPayment: verified grant and registered payment source, slot level, remaining resources and one-slot-per-turn flag.
+- beginEncounter/combatTransition: initiative order, current turn, actions, bonus actions, reactions, shared movement, dash and round-time accounting.
+
+A complete adapter must bind issued dice, canonical typed state transitions, source versions, actor permissions, spell eligibility, geometry, movement conditions, effects, concentration, special rule exceptions and actual turn timing. Do not update a second independent HP or combat state alongside the canonical ledger. The functions are tested with original synthetic data; those tests are not a claim of full official-rules coverage.
+
+## Experiment infrastructure
+
+src/benchmark.cjs generalizes the previous semantic and experimental audit methods. Evaluate fact assertions and uncertainty explicitly; forbidden knowledge still counts when phrased as uncertainty. Check evidence completeness, permitted evidence, knowledge routes, time scope, abstention consistency and grounded precision/recall. Evaluate judgment, execution and naturalness separately. Missing reviews and missing trials remain visible.
+
+planIndependentTrials freezes model, version, prompt, scenario variant and repetition. The packet excludes case rubrics. Contract v2 distinguishes scenario-only, fixed-context and interactive-native delivery. The artifact auditor verifies exact request text, input digest, raw output hash, trace hash, execution identity, failure state, measured latency and optional observed token cost. The review auditor binds reviews to exact completed outputs and checks expected reviewer coverage. Neither proves independent execution or reviewer identity; the external host must provide that evidence.
+
+planPaidTrialBudget uses exact decimal rates and conservative input-rate bounds, with a declared currency and maximum request/token budgets. It provides an arithmetic preflight result only. It does not authorize paid calls or enforce provider usage. No model is invoked by these components. Unknown charges and timeouts require conservative accounting at the host.
+
+Test corpus: use synthetic cases that include negated actions, rejected drafts, false observations, unsupported inference, out-of-window sources, stale beliefs, repeated patterns, resource overspend, rules-source mismatches, hidden-knowledge leakage and unjustified state changes. Freeze holdout cases, separate the evaluator from the generator, preserve failures, randomize presentation order and report missing data. Do not assert production reliability based on smoke tests.

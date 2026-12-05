@@ -41,6 +41,21 @@ function validateRows(rows,input,{ordered=true}={}){
   }
   return true;
 }
+function validateSessionChain(rows,chain=[],currentSession){
+  need(Array.isArray(chain),"Invalid session handoff chain");
+  const issued=rows.filter(r=>r.batch).slice().sort((a,b)=>a.batch.ordinal-b.batch.ordinal);
+  if(!issued.length){need(!chain.length&&currentSession===undefined,"Handoff without issued batches");return true;}
+  const sessions=[issued[0].batch.session];
+  for(const h of chain){
+    exact(h,"from,to,reason,recoveryDigest");
+    need(h.from===sessions.at(-1)&&txt(h.to)&&!sessions.includes(h.to)&&txt(h.reason)&&/^[a-f0-9]{40}$/.test(h.recoveryDigest),"Invalid handoff history");
+    sessions.push(h.to);
+  }
+  let last=0;
+  for(const row of issued){const n=sessions.indexOf(row.batch.session);need(n>=last,"Unauthorized or reversed batch session");last=n;}
+  if(currentSession!==undefined)need(currentSession===sessions.at(-1),"Pending session mismatch");
+  return true;
+}
 function issueBatch(pending,request,state,randomInt){
   exact(request,"id,session,items");need(id(request.id)&&txt(request.session)&&Array.isArray(request.items)&&request.items.length&&request.items.length<=32,"Invalid batch request");
   const p=clone(pending),old=Object.values(p.rollLocks);
@@ -64,13 +79,13 @@ function issueBatch(pending,request,state,randomInt){
     row.batch={id:request.id,session:request.session,sequence,index,ordinal:old.length+index+1,inputDigest:digest(p.input),requestDigest,visibility:item.visibility,reason:item.reason,dependsOn:item.dependsOn};
     p.rollLocks[spec.id]=row;rows.push(row);
   }
-  p.batchSession=request.session;validateRows(Object.values(p.rollLocks),p.input,{ordered:false});return {pending:p,rolls:clone(rows)};
+  p.batchSession=request.session;validateRows(Object.values(p.rollLocks),p.input,{ordered:false});validateSessionChain(Object.values(p.rollLocks),p.batchHandoffs??[],p.batchSession);return {pending:p,rolls:clone(rows)};
 }
 function handoff(pending,request,verify){
   exact(request,"from,to,reason,recoveryDigest");need(pending.batchSession===request.from&&txt(request.to)&&request.to!==request.from&&txt(request.reason)&&/^[a-f0-9]{40}$/.test(request.recoveryDigest)&&typeof verify==="function"&&verify(clone(request),clone(pending))===true,"Unverified dice handoff");
   const p=clone(pending),chain=p.batchHandoffs??[];
   need(!chain.some(x=>x.from===request.to||x.to===request.to),"Handoff cycle");
-  p.batchSession=request.to;p.batchHandoffs=[...chain,clone(request)];return p;
+  p.batchSession=request.to;p.batchHandoffs=[...chain,clone(request)];validateSessionChain(Object.values(p.rollLocks),p.batchHandoffs,p.batchSession);return p;
 }
 function apply(state,e,ctx){
   const p=e.payload,s=state;
@@ -90,4 +105,4 @@ function checkTurn(before,after,events){
   if(before.pendingCheck)need(events.some(e=>["dice.resolve-check","dice.cancel-check"].includes(e.type)),"Confirmed pending check must be resolved or explicitly cancelled");
 }
 function publicRows(rows){return clone(rows.filter(r=>!r.batch||r.batch.visibility==="public"));}
-module.exports={validateRows,issueBatch,handoff,apply,checkTurn,publicRows};
+module.exports={validateRows,validateSessionChain,issueBatch,handoff,apply,checkTurn,publicRows};

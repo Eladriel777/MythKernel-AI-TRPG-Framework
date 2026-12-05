@@ -11,6 +11,7 @@ function validateDocument(d){
     const p=d.pending;
     need(p.schemaVersion===1&&p.head===d.log.head&&p.number===d.log.turns.length+1&&typeof p.input==="string"&&p.input.trim()&&isObject(p.rollLocks)&&Array.isArray(p.candidates)&&Array.isArray(p.rejected),"Stale pending turn");
     for(const [id,r] of Object.entries(p.rollLocks)){checkRoll(r);need(id===r.spec.id,"Roll lock identity mismatch");}
+    const dice=require("./dice.cjs");dice.validateRows(Object.values(p.rollLocks),p.input,{ordered:false});dice.validateSessionChain(Object.values(p.rollLocks),p.batchHandoffs??[],p.batchSession);
     const ids=p.candidates.map(c=>c.digest);
     need(new Set(ids).size===ids.length&&p.rejected.every(id=>ids.includes(id)),"Inconsistent candidate catalog");
     for(const c of p.candidates){const {digest:cd,...body}=c;need(cd===digest(body)&&body.input===p.input&&body.number===p.number&&body.previousHead===p.head,"Candidate identity mismatch");}

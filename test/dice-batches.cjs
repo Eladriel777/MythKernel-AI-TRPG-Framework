@@ -24,6 +24,9 @@ throws(()=>stage(a.pending,[ev("dice.resolve-check",{rollId:"check"})],["extra",
 const transfer={from:"s1",to:"s2",reason:"Verified recovery",recoveryDigest:"a".repeat(40)};
 throws(()=>k.handoffBatch(log,a.pending,transfer,()=>false));
 const recovered=k.handoffBatch(log,a.pending,transfer,()=>true);eq(recovered.batchSession,"s2");
+throws(()=>dice.validateSessionChain(Object.values(recovered.rollLocks),[],"s2"));
+throws(()=>dice.validateSessionChain(Object.values(recovered.rollLocks),[{...transfer,from:"other"}],"s2"));
+throws(()=>dice.validateSessionChain(Object.values(recovered.rollLocks),[transfer,{...transfer,from:"s2",to:"s1"}],"s1"));
 const d=stage(recovered,[ev("dice.resolve-check",{rollId:"check"})],["check","hidden","extra"]);
 throws(()=>k.lockBatch(log,d.pending,{id:"later",session:"s2",items:[item({...damage,id:"later"})]},()=>1));
 log=k.confirm(log,d.pending,{candidateDigest:d.candidate.digest},()=>true);

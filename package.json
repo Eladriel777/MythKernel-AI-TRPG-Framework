@@ -1,6 +1,6 @@
 {
   "name": "mythkernel-ai-trpg",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "An experimental event-sourced AI tabletop RPG architecture",
   "private": true,
   "license": "Apache-2.0",
@@ -11,6 +11,7 @@
   "scripts": {
     "test": "node test/run.cjs && node test/file-store.cjs && node test/reference.cjs && node test/experiment.cjs && node test/integrated-rules.cjs && node test/continuity.cjs && node test/authorization.cjs && node test/engineering.cjs && node test/world-knowledge.cjs && node test/adventure.cjs && node test/dice-batches.cjs && node test/runtime.cjs && node test/entities.cjs && node test/source-capture.cjs",
     "demo": "node examples/demo.cjs",
-    "cold-start": "node scripts/cold-start.cjs"
+    "cold-start": "node scripts/cold-start.cjs",
+    "audit": "node scripts/audit.cjs"
   }
 }

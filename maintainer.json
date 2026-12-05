@@ -4,7 +4,9 @@
     "README.md",
     "docs/architecture.md",
     "docs/maintenance.md",
-    "docs/decisions.md"
+    "docs/decisions.md",
+    "AGENTS.md",
+    "docs/portability.md"
   ],
   "judgmentSources": [
     "docs/research.md",
@@ -26,7 +28,13 @@
         "src/authorization.cjs",
         "src/file-store.cjs",
         "test/run.cjs",
-        "test/authorization.cjs"
+        "test/authorization.cjs",
+        "src/runtime.cjs",
+        "src/source-registry.cjs",
+        "src/source-capture.cjs",
+        "test/runtime.cjs",
+        "test/file-store.cjs",
+        "test/source-capture.cjs"
       ],
       "anchors": [
         {
@@ -74,7 +82,11 @@
         "src/retrieval.cjs",
         "src/views.cjs",
         "src/history.cjs",
-        "src/lifecycle.cjs"
+        "src/lifecycle.cjs",
+        "src/semantic.cjs",
+        "src/knowledge.cjs",
+        "src/world.cjs",
+        "test/world-knowledge.cjs"
       ],
       "anchors": [
         {
@@ -123,7 +135,13 @@
         "src/d20-reference.cjs",
         "src/d20-adapter.cjs",
         "test/integrated-rules.cjs",
-        "docs/reference-components.md"
+        "docs/reference-components.md",
+        "src/dice.cjs",
+        "src/adventure.cjs",
+        "src/entities.cjs",
+        "test/dice-batches.cjs",
+        "test/adventure.cjs",
+        "test/entities.cjs"
       ],
       "anchors": []
     }

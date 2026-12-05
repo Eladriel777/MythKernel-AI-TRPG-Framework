@@ -94,7 +94,7 @@ function replay(log){
   for(const [i,t] of log.turns.entries()){
     exact(t,"number,input,reply,events,rolls,sources,receipt,previousHead,hash"+(own(t,"delivery")?",delivery":""));if(own(t,"delivery"))validateDelivery(t.delivery);
     need(t.number===i+1&&t.previousHead===head&&nonempty(t.input)&&nonempty(t.reply)&&Array.isArray(t.events)&&Array.isArray(t.rolls)&&Array.isArray(t.sources),"Invalid turn");
-    dice.validateRows(t.rolls,t.input);const seen=new Set();for(const r of t.rolls){checkRoll(r);need(!seen.has(r.spec.id),"Duplicate roll");seen.add(r.spec.id);}
+    dice.validateRows(t.rolls,t.input);dice.validateSessionChain(t.rolls,t.receipt.batchHandoffs??[]);const seen=new Set();for(const r of t.rolls){checkRoll(r);need(!seen.has(r.spec.id),"Duplicate roll");seen.add(r.spec.id);}
     const {hash,...unsigned}=t;need(hash===digest(unsigned),"Turn hash mismatch");
     const candidate={number:t.number,input:t.input,reply:t.reply,events:t.events,rolls:t.rolls,sources:t.sources,previousHead:t.previousHead,...(own(t,"delivery")?{delivery:t.delivery}:{})};
     need(t.receipt?.candidateDigest===digest(candidate),"Receipt candidate mismatch");
@@ -112,7 +112,7 @@ function openTurn(log,input){
 }
 function checkPending(log,pending){
   const r=replay(log);need(pending?.schemaVersion===1&&pending.head===r.head&&pending.number===r.turns+1&&nonempty(pending.input)&&isObject(pending.rollLocks)&&Array.isArray(pending.candidates)&&Array.isArray(pending.rejected),"Stale or invalid pending turn");
-  for(const [id,r] of Object.entries(pending.rollLocks)){checkRoll(r);need(id===r.spec.id,"Roll lock identity mismatch");}dice.validateRows(Object.values(pending.rollLocks),pending.input,{ordered:false});return r;
+  for(const [id,r] of Object.entries(pending.rollLocks)){checkRoll(r);need(id===r.spec.id,"Roll lock identity mismatch");}dice.validateRows(Object.values(pending.rollLocks),pending.input,{ordered:false});dice.validateSessionChain(Object.values(pending.rollLocks),pending.batchHandoffs??[],pending.batchSession);return r;
 }
 function lockRoll(log,pending,spec,randomInt){
   checkPending(log,pending);need(!pending.batchSession,"Use the batch interface for a batch-locked turn");const p=clone(pending),r=issueRoll(p.rollLocks,spec,randomInt);p.rollLocks[r.spec.id]=r;return {pending:p,roll:clone(r)};

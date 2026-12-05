@@ -12,7 +12,7 @@ function knowledgeHistory(log){
   }
   for(const e of events){const p=e.payload;
     if(["claim.record","claim.revise"].includes(e.type))append(claims,p.id,e,{text:p.text,truth:p.truth},"current");
-    if(e.type==="belief.record")append(beliefs,JSON.stringify([p.actorId,p.claimId]),e,{text:p.text,status:p.status,basis:p.basis},p.status==="forgotten"?"withdrawn":"current");
+    if(["belief.record","knowledge.acquire"].includes(e.type))append(beliefs,JSON.stringify([p.actorId,p.claimId]),e,{text:p.text,status:p.status,basis:p.basis},p.status==="forgotten"?"withdrawn":"current");
     if(e.type==="item.create")append(items,p.id,e,{kind:p.kind,text:p.text,trigger:p.trigger,dependencies:p.dependencies,status:"pending"},"current");
     if(e.type==="item.transition")append(items,p.id,e,{action:p.action,evidence:p.evidence},"current");
   }

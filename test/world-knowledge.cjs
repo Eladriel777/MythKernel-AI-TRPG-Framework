@@ -1,0 +1,34 @@
+"use strict";
+const k=require("../src/kernel.cjs"),{canonical}=require("../src/integrity.cjs");
+const ok=x=>{if(!x)throw Error("Assertion failed")},eq=(a,b)=>ok(canonical(a)===canonical(b)),throws=f=>{let yes=false;try{f()}catch{yes=true}ok(yes)};
+let log=k.genesis();const ref={id:"fictional-rule",locator:"all",contentDigest:"a".repeat(40)};
+const ev=(type,payload,audience=[],sources=[])=>({type,payload,audience,sources,reason:"Synthetic"});
+function stage(proposals,pending=k.openTurn(log,"Action"),rollIds=[]){return k.stage(log,pending,{reply:"Result.",proposals,rollIds,sources:[ref]});}
+function commit(proposals,pending,rollIds){const d=stage(proposals,pending,rollIds);log=k.confirm(log,d.pending,{candidateDigest:d.candidate.digest},()=>true);return k.replay(log).state;}
+const profiles={health:{tempHp:0,zeroPolicy:"character",death:null,concentrating:false},traits:{resistance:[],immunity:[],vulnerability:[]},speeds:{walk:30},grants:[],restPolicies:{},concentrationModifier:0};
+const rule=(type,p)=>ev(type,{...p,reference:ref});
+commit([ev("actor.create",{id:"a",name:"One",resources:{hp:{current:10,max:10}}},["public"]),ev("actor.create",{id:"b",name:"Two",resources:{hp:{current:10,max:10}}},["public"]),rule("d20.profile",{actorId:"a",profile:profiles}),rule("d20.profile",{actorId:"b",profile:profiles}),ev("knowledge.strict",{reason:"Explicit acquisition"}),ev("claim.record",{id:"c",text:"Door is open",truth:"true"})]);
+throws(()=>stage([ev("belief.record",{actorId:"a",claimId:"c",text:"Door is open",status:"observed",basis:"guess"},["a"])]));
+const action={actorId:"b",text:"I know the door is open",uses:[{claimId:"c",mode:"fact"}],disclosures:[]};
+throws(()=>stage([ev("knowledge.action",action,["public"])]));
+const acq=(actorId,status,channel,evidence,sources=[],text="Door is open")=>ev("knowledge.acquire",{actorId,claimId:"c",text,status,channel,evidence},[actorId],sources);
+const spec={id:"observe",kind:"check",mode:"normal",modifier:0,target:10,actorId:"a",purpose:"knowledge"};
+let p=k.lockRoll(log,k.openTurn(log,"Examine"),spec,()=>3).pending;
+throws(()=>stage([acq("a","observed","check",{reason:"Look",rollId:"observe"})],p,["observe"]));
+p=k.lockRoll(log,k.openTurn(log,"Examine"),spec,()=>18).pending;
+throws(()=>stage([acq("b","observed","check",{reason:"Look",rollId:"observe"})],p,["observe"]));
+commit([acq("a","observed","check",{reason:"Look",rollId:"observe"})],p,["observe"]);
+const disclosure=ev("knowledge.action",{actorId:"a",text:"The door is open.",uses:[{claimId:"c",mode:"fact"}],disclosures:[{recipientId:"b",claimId:"c",text:"Door is open"}]},["a","b"]);
+commit([disclosure]);const eid=k.replay(log).events.filter(e=>e.type==="knowledge.action").at(-1).id;
+throws(()=>stage([acq("b","observed","reported",{reason:"Told",eventId:eid,speakerId:"a"},[eid])]));
+commit([acq("b","reported","reported",{reason:"Told",eventId:eid,speakerId:"a"},[eid])]);throws(()=>stage([ev("knowledge.action",action,["public"])]));
+commit([ev("world.actor-note",{actorId:"a",id:"interest",category:"motive",text:"Prefers studying maps",status:"current",basis:"Established history"},["a"])]);
+commit([ev("world.schedule",{id:"bell",text:"Bell rings",at:20,condition:"At appointed time",actors:[]})]);
+throws(()=>stage([ev("clock.advance",{seconds:21})]));
+commit([ev("clock.advance",{seconds:20})]);throws(()=>stage([ev("clock.advance",{seconds:1})]));
+commit([ev("world.resolve",{id:"bell",action:"resolve",evidence:"Appointed time",nextAt:null}),ev("clock.advance",{seconds:1})]);
+const zones=[{id:"hall",name:"Hall",basis:"Established"},{id:"yard",name:"Yard",basis:"Established"}],paths=[{from:"hall",to:"yard",mode:"walk",distance:15,cost:20,basis:"Difficult ground"}];
+commit([ev("world.scene",{id:"scene",name:"House",zones,paths,positions:{a:"hall",b:"yard"}}),rule("d20.encounter-start",{participants:[{id:"a",initiative:12},{id:"b",initiative:9}]})]);
+const move=(cost,destination)=>rule("d20.combat",{operation:{kind:"move",actorId:"a",mode:"walk",cost,...(destination?{destination}:{})}});
+throws(()=>stage([move(20)]));throws(()=>stage([move(15,"yard")]));const state=commit([move(20,"yard")]);eq(state.scene.positions.a,"yard");eq(state.encounter.participants[0].spent,20);
+console.log("PASS strict knowledge channels, actor-bound checks, actual disclosures, scheduled world boundary and spatial movement");

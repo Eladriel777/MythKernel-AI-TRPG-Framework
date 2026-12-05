@@ -3,6 +3,7 @@ const {need,clone,digest,canonical,isObject}=require("./integrity.cjs");
 const {issueRoll,checkRoll,boundedResource}=require("./rules.cjs");
 const {createLifecycleItem,transitionLifecycle}=require("./lifecycle.cjs");
 const d20=require("./d20-adapter.cjs");
+const world=require("./world.cjs"),knowledge=require("./knowledge.cjs");
 const eventId=n=>"EV-"+String(n).padStart(6,"0");
 const idOK=x=>typeof x==="string"&&/^[a-zA-Z0-9_.:-]{1,100}$/.test(x)&&!["__proto__","constructor","prototype","public","gm"].includes(x);
 const nonempty=x=>typeof x==="string"&&x.trim().length>0;
@@ -15,6 +16,8 @@ function initialState(){return {schemaVersion:1,clock:0,actors:{},claims:{},beli
 function reducer(state,event,knownIds,ctx){
   const s=clone(state),p=event.payload,a=event.audience;
   if(event.type.startsWith("d20."))return d20.apply(s,event,ctx);
+  if(event.type.startsWith("world."))return world.apply(s,event);
+  if(event.type.startsWith("knowledge."))return knowledge.apply(s,event,ctx);
   switch(event.type){
     case "actor.create":
       exact(p,"id,name,resources");need(idOK(p.id)&&!own(s.actors,p.id)&&nonempty(p.name)&&isObject(p.resources),"Invalid actor");
@@ -42,6 +45,7 @@ function reducer(state,event,knownIds,ctx){
       need(a.length===0&&nonempty(p.text)&&nonempty(p.reason)&&["true","false","unknown"].includes(p.truth),"Invalid claim revision");
       s.claims[p.id]={text:p.text,truth:p.truth,revision:c.revision+1,sourceIds:[...c.sourceIds,event.id]};break;}
     case "belief.record":{
+      need(!s.strictKnowledge,"Strict knowledge mode requires verified acquisition");
       exact(p,"actorId,claimId,text,status,basis");requireRef(s.actors,p.actorId,"actor");requireRef(s.claims,p.claimId,"claim");
       need(canonical(a)===canonical([p.actorId])&&nonempty(p.text)&&nonempty(p.basis)&&["observed","reported","suspected","believed","disputed","forgotten"].includes(p.status),"Invalid belief or audience");
       // The belief stores what this actor actually learned, not a live pointer to objective truth.
@@ -73,7 +77,7 @@ function makeEvent(state,previous,proposal,ctx){
   audience(proposal.audience);need(nonempty(proposal.reason)&&Array.isArray(proposal.sources)&&new Set(proposal.sources).size===proposal.sources.length&&proposal.sources.every(x=>knownIds.includes(x)),"Invalid event provenance");
   // Reason is GM-side audit metadata; no general-purpose state patch is accepted.
   const e={...clone(proposal),id,previousHash:previous.at(-1)?.hash??null,before:digest(state)};
-  const after=reducer(state,e,[...knownIds,id],ctx);e.after=digest(after);e.hash=digest(e);return {event:e,state:after};
+  const after=reducer(state,e,[...knownIds,id],ctx?{...ctx,history:previous}:ctx);world.checkClock(state,after,e);e.after=digest(after);e.hash=digest(e);return {event:e,state:after};
 }
 function verifyEvent(state,history,event,ctx){
   const p={type:event.type,payload:event.payload,audience:event.audience,sources:event.sources,reason:event.reason};

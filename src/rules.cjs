@@ -11,7 +11,8 @@ function d20(spec,faces){
 }
 function rollSpec(spec){
   need(spec&&typeof spec.id==="string"&&/^[a-zA-Z0-9_-]{1,80}$/.test(spec.id)&&!["__proto__","constructor","prototype"].includes(spec.id),"Invalid roll ID");
-  need(Object.keys(spec).sort().join(",")==="id,kind,mode,modifier,target","Unexpected roll fields");
+  need(["id,kind,mode,modifier,target","actorId,id,kind,mode,modifier,purpose,target"].includes(Object.keys(spec).sort().join(",")),"Unexpected roll fields");
+  if(Object.hasOwn(spec,"actorId"))need(typeof spec.actorId==="string"&&/^[a-zA-Z0-9_.:-]{1,100}$/.test(spec.actorId)&&typeof spec.purpose==="string"&&spec.purpose.trim(),"Invalid actor-bound roll");
   d20(spec,spec.mode==="normal"?[1]:[1,1]);return clone(spec);
 }
 function issueRoll(locks,spec,randomInt){

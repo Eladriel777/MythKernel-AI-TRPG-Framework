@@ -72,7 +72,7 @@ function apply(s,event,ctx){
       const rows=op.participants.map(x=>{exact(x,"id,initiative");const a=actor(s,x.id);need(!a.d20.rest&&health(a).death?.status!=="dead","Actor cannot join encounter");return {...x,speeds:a.d20.speeds};});
       s.encounter={...d.beginEncounter(rows),id:e.id,deathDue:false};markDeath(s);break;}
     case "d20.combat":{
-      exact(op,"operation");need(s.encounter,"No encounter");const q=op.operation;requireNoConcentration(s);
+      exact(op,"operation");need(s.encounter,"No encounter");const q=require("./world.cjs").prepareCombatMove(s,op.operation,e);requireNoConcentration(s);
       if(q.kind==="advance"){
         exact(q,"kind");need(!s.encounter.deathDue,"Death save due");const active=s.encounter.participants.findIndex(x=>x.id===s.encounter.active),next=s.encounter.participants[(active+1)%s.encounter.participants.length];
         const r=d.combatTransition(s.encounter,{kind:"advance",nextSpeeds:actor(s,next.id).d20.speeds});s.encounter=r.encounter;if(r.seconds)clock(s,r.seconds);markDeath(s);

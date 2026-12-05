@@ -1,0 +1,53 @@
+name: Publish v0.2.1 prerelease
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publish-v0-2-1
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node -e 'if(require("./package.json").version!=="0.2.1")process.exit(1)'
+      - run: npm test
+      - run: npm run test:frozen
+      - run: npm run demo
+      - run: npm run cold-start
+      - run: npm run audit
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish the verified source as an experimental release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if gh release view v0.2.1 --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "v0.2.1 already exists; leaving it unchanged."
+            exit 0
+          fi
+          gh release create v0.2.1 --repo "$GH_REPO" --target "$GITHUB_SHA" --prerelease --title "MythKernel v0.2.1 — Experimental Architecture" --notes-file docs/release-0.2.1.md

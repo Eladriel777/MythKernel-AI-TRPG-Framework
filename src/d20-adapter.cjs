@@ -34,12 +34,14 @@ function validateProfile(a,p){
   d.restResources(Object.fromEntries(Object.entries(a.resources).filter(([key])=>key!=="hp")),p.restPolicies,"short");
   need(Number.isSafeInteger(p.concentrationModifier),"Invalid concentration modifier");
 }
-function protectedResource(a,key){return !!a.d20&&(key==="hp"||/^slot:[1-9]$/.test(key)||a.d20.grants.some(g=>g.freePayments.includes(key)));}
+function protectedResource(a,key){return !!a.d20&&(key==="hp"||/^slot:[1-9]$/.test(key)||a.d20.grants.some(g=>g.freePayments.includes(key))||a.sheet?.hitDice.some(d=>d.resource===key)||a.d20.extraActionResource===key);}
+const ext=require("./d20-extended.cjs");
 function apply(s,event,ctx){
   const p=event.payload,e=event;
   need(e.audience.length===0,"Rule profiles and mechanics are GM-only; publish observations separately");
   requireReference(ctx,p.reference);
   const op={...p};delete op.reference;
+  if(ext.types.has(e.type))return ext.apply(s,e,op,ctx,{actor,health,writeHealth,touch,roll,markDeath});
   switch(e.type){
     case "d20.profile":{
       exact(op,"actorId,profile");need(id(op.actorId)&&own(s.actors,op.actorId),"Unknown actor");
@@ -69,7 +71,7 @@ function apply(s,event,ctx){
       writeHealth(a,d.deathSave(health(a),r.result.face,activeTurn(s)));s.encounter.deathDue=false;touch(a,e);break;}
     case "d20.encounter-start":{
       exact(op,"participants");need(!s.encounter&&Array.isArray(op.participants),"Encounter already active or participants absent");requireNoConcentration(s);
-      const rows=op.participants.map(x=>{exact(x,"id,initiative");const a=actor(s,x.id);need(!a.d20.rest&&health(a).death?.status!=="dead","Actor cannot join encounter");return {...x,speeds:a.d20.speeds};});
+      const rows=op.participants.map(x=>{exact(x,"id,initiative");const a=actor(s,x.id);need(health(a).death?.status!=="dead","Actor cannot join encounter");return {...x,speeds:a.d20.speeds};});
       s.encounter={...d.beginEncounter(rows),id:e.id,deathDue:false};markDeath(s);break;}
     case "d20.combat":{
       exact(op,"operation");need(s.encounter,"No encounter");const q=require("./world.cjs").prepareCombatMove(s,op.operation,e);requireNoConcentration(s);
@@ -93,15 +95,16 @@ function apply(s,event,ctx){
       if(result.resource)a.resources[result.resource.key].current=result.resource.after;touch(a,e);break;}
     case "d20.rest-start":{
       exact(op,"actorId,kind");const a=actor(s,op.actorId);need(["short","long"].includes(op.kind)&&!s.encounter&&!a.d20.rest&&health(a).hp>0&&!a.d20.concentrationDue,"Cannot start rest");
-      if(op.kind==="long")need(a.d20.lastLongRest===null||s.clock-a.d20.lastLongRest>=86400,"Long-rest interval not met");
+      if(op.kind==="long")need(a.d20.lastLongRest===null||s.clock-a.d20.lastLongRest>=57600,"Long-rest interval not met");
       a.d20.rest={kind:op.kind,start:s.clock};touch(a,e);break;}
     case "d20.rest-interrupt":{
       exact(op,"actorId,reason");const a=actor(s,op.actorId);need(a.d20.rest&&text(op.reason),"No rest or missing reason");a.d20.rest=null;touch(a,e);break;}
     case "d20.rest-finish":{
-      exact(op,"actorId,eligibility");const a=actor(s,op.actorId),rest=a.d20.rest;need(rest&&!s.encounter&&health(a).hp>0&&text(op.eligibility)&&s.clock-rest.start>=(rest.kind==="short"?3600:28800),"Rest incomplete or ineligible");
+      exact(op,Object.hasOwn(op,"sleepSeconds")?"actorId,eligibility,sleepSeconds,lightSeconds":"actorId,eligibility");const a=actor(s,op.actorId),rest=a.d20.rest;need(rest&&!s.encounter&&health(a).hp>0&&text(op.eligibility)&&rest.segmentStart!==null&&!(rest.shortDue)&&ext.restElapsed(rest,s.clock)>=(rest.kind==="short"?3600:28800+3600*(rest.interruptions??0)),"Rest incomplete or ineligible");
+      if(Object.hasOwn(op,"sleepSeconds"))need(rest.kind==="long"&&int(op.sleepSeconds,21600)&&int(op.lightSeconds)&&op.lightSeconds<=7200&&op.sleepSeconds+op.lightSeconds===ext.restElapsed(rest,s.clock),"Invalid sleep/light activity evidence");
       const {hp,...resources}=a.resources,result=d.restResources(resources,a.d20.restPolicies,rest.kind);
       a.resources={...result.resources,hp};
-      if(rest.kind==="long"){a.resources.hp.current=hp.max;a.d20.health.tempHp=0;a.d20.lastLongRest=s.clock;}
+      if(rest.kind==="long"){a.resources.hp.current=hp.max;a.d20.health.tempHp=0;a.d20.lastLongRest=s.clock;a.d20.health.concentrating=false;}
       a.d20.rest=null;touch(a,e);break;}
     default:throw Error("Unknown typed rules operation "+e.type);
   }

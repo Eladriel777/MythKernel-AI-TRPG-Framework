@@ -80,7 +80,7 @@ function makeEvent(state,previous,proposal,ctx){
   audience(proposal.audience);need(nonempty(proposal.reason)&&Array.isArray(proposal.sources)&&new Set(proposal.sources).size===proposal.sources.length&&proposal.sources.every(x=>knownIds.includes(x)),"Invalid event provenance");
   // Reason is GM-side audit metadata; no general-purpose state patch is accepted.
   const e={...clone(proposal),id,previousHash:previous.at(-1)?.hash??null,before:digest(state)};
-  const after=reducer(state,e,[...knownIds,id],ctx?{...ctx,history:previous}:ctx);world.checkClock(state,after,e);e.after=digest(after);e.hash=digest(e);return {event:e,state:after};
+  const after=reducer(state,e,[...knownIds,id],ctx?{...ctx,history:previous}:ctx);require("./d20-extended.cjs").afterEvent(state,after,e);world.checkClock(state,after,e);e.after=digest(after);e.hash=digest(e);return {event:e,state:after};
 }
 function verifyEvent(state,history,event,ctx){
   const p={type:event.type,payload:event.payload,audience:event.audience,sources:event.sources,reason:event.reason};

@@ -20,3 +20,5 @@ This record captures the reasoning needed to maintain the system across sessions
 | Minimal maintenance surface | Agent-facing guidance should stay coherent and navigable; preserve design reasons without making every turn an engineering audit. | Observed omissions, duplication or drift warrant a specific change. |
 
 Historical decisions are superseded explicitly, never silently reinterpreted. A test count is not a quality metric. The reference host and current tests are development evidence, not proof of production trust boundaries.
+
+For the concrete incidents behind these decisions, including earlier failed approaches and the limits of their remedies, see [anonymized case studies](case-studies.md). Use relevant cases to recover rationale before changing a guard or simplifying a workflow; the case collection is historical evidence, not an additional mandatory per-turn checklist.

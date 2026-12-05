@@ -8,7 +8,7 @@ MythKernel is an open-source, model-agnostic framework for AI Dungeon Masters (D
 
 **Who it's for:** developers building AI-powered tabletop RPG tools, researchers studying long-context agents and persistent worlds, and integrators experimenting with reliable AI-assisted campaigns. It is infrastructure, not a ready-to-play chatbot or a full D&D rules engine.
 
-[中文介绍](docs/README.zh-CN.md) · [Architecture](docs/architecture.md) · [Integration](docs/host-integration.md) · [GM practice](docs/game-mastering.md) · [Scope](docs/portability.md)
+[中文介绍](docs/README.zh-CN.md) · [Architecture](docs/architecture.md) · [Integration](docs/host-integration.md) · [GM practice](docs/game-mastering.md) · [Case studies](docs/case-studies.md) · [Scope](docs/portability.md)
 
 ## Why MythKernel?
 
@@ -22,6 +22,8 @@ Long-running AI campaigns face several recurring problems: forgotten facts, inco
 | A model invents mechanical changes | Validate typed state transitions against resources and declared sources |
 | Context grows without bounds | Mandatory dependency closure, hybrid retrieval, exact serialized budgets |
 | Reliability claims are hard to evaluate | Synthetic regressions, frozen baselines and repeatable evaluation contracts |
+
+The architecture is informed by actual recovery failures, isolated invariant and semantic counterexamples, and observations from real play. Read [15 anonymized case studies](docs/case-studies.md) for the failure mechanisms, design evolution, historical evidence and remaining limitations.
 
 ## Quick start
 

@@ -61,3 +61,7 @@ Research references retained: [LongMemEval](https://proceedings.iclr.cc/paper_fi
 ## Generalized capability audit
 
 The core, continuity, retrieval, semantic/benchmark, lifecycle, world/knowledge, entity, rule, adventure, dice, host/authorization, source and maintenance modules are mapped in [portability](portability.md). The public system deliberately replaces private schemas and specific rules data with generic profiles and independently authored examples. Full original private transcript comparisons, historical archive-specific reconstruction, proprietary module extraction layout and platform-specific connectors are excluded. Generic source extraction and delivery, exact recovery units, host-supplied policies and fixed-head planning replace those environment-specific mechanisms. The audit is at the capability level; it is not a line-by-line equivalence proof or a claim that every previous regression has been ported. Remaining limitations are recorded in [research](research.md) and [portability](portability.md).
+
+## Historical case evidence
+
+The [anonymized case studies](case-studies.md) expand the failure patterns above into concrete observations, reproduced counterexamples, design evolution, historical verification and open limitations. The case evidence is selected and cannot establish prevalence. Related public tests are linked separately from the predecessor's private evidence.

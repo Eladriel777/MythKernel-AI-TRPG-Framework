@@ -21,3 +21,7 @@
 ## 文档
 
 [英文首页](../README.md) · [架构](architecture.md) · [主持实践](game-mastering.md) · [宿主接入](host-integration.md) · [运行装配](runtime.md) · [工程维护](maintenance.md) · [迁移范围](portability.md) · [研究与限制](research.md) · [研究迁移](research-transfer.md)
+
+## 真实案例与设计理由
+
+[匿名化案例集（英文）](case-studies.md)整理了15个来自前期实际运行、隔离故障复现、真人反馈与工程审查的案例，包括恢复误报、状态和认知越权、结构门禁无法保证语义、时间窗及预算缺陷、技术开销与主持质量问题。每项说明旧方案、真实问题、诊断、设计演变、已有验证及残余缺陷；明确区分真实游玩、合成复现、历史测试和待验证风险。私人原文、个人偏好与战役信息不公开。配合[设计决策](decisions.md)阅读，可理解当前架构为何这样设计。

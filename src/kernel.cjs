@@ -57,6 +57,8 @@ function reducer(state,event,knownIds){
       if(p.action==="supersede")need(own(s.items,p.evidence.replacementId)&&["active","pending","paused"].includes(s.items[p.evidence.replacementId].status),"Missing replacement");
       const next=transitionLifecycle(old,p.action,{...p.evidence,eventId:event.id,knownEventIds:knownIds}).after;
       s.items[p.id]={...next,sourceIds:[...old.sourceIds,event.id]};break;}
+    case "turn.anchor":
+      exact(p,"inputDigest,replyDigest");need(a.length===0&&[p.inputDigest,p.replyDigest].every(x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x)),"Invalid turn anchor");break;
     case "observation":
       exact(p,"text");need(nonempty(p.text),"Empty observation");break;
     default:throw new Error("Unknown event type "+event.type);
@@ -87,6 +89,8 @@ function replay(log){
     const {hash,...unsigned}=t;need(hash===digest(unsigned),"Turn hash mismatch");
     const candidate={number:t.number,input:t.input,reply:t.reply,events:t.events,rolls:t.rolls,sources:t.sources,previousHead:t.previousHead};
     need(t.receipt?.candidateDigest===digest(candidate),"Receipt candidate mismatch");
+    const anchor=t.events.at(-1);need(anchor?.type==="turn.anchor"&&t.events.filter(e=>e.type==="turn.anchor").length===1&&canonical(anchor.payload)===canonical({inputDigest:digest(t.input),replyDigest:digest(t.reply)}),"Missing or inconsistent raw-turn anchor");
+    t.sources.forEach(sourceRef);
     for(const e of t.events){state=verifyEvent(state,events,e);events.push(clone(e));}
     head=hash;
   }
@@ -110,7 +114,8 @@ function stage(log,pending,draft){
   draft.sources.forEach(sourceRef);
   const rolls=draft.rollIds.map(id=>clone(requireRef(pending.rollLocks,id,"issued roll")));
   let state=r.state,history=r.events.slice(),events=[];
-  for(const proposal of draft.proposals){const x=makeEvent(state,history,proposal);state=x.state;history.push(x.event);events.push(x.event);}
+  for(const proposal of draft.proposals){need(proposal.type!=="turn.anchor","Turn anchors are host-generated");const x=makeEvent(state,history,proposal);state=x.state;history.push(x.event);events.push(x.event);}
+  const anchor=makeEvent(state,history,{type:"turn.anchor",payload:{inputDigest:digest(pending.input),replyDigest:digest(draft.reply)},audience:[],sources:[],reason:"Bind exact raw conversation to confirmed ledger"});events.push(anchor.event);
   const body={number:pending.number,input:pending.input,reply:draft.reply,events,rolls,sources:clone(draft.sources),previousHead:r.head};
   const candidate={...body,digest:digest(body)},p=clone(pending);
   if(!p.candidates.some(c=>c.digest===candidate.digest))p.candidates.push(candidate);
@@ -130,5 +135,9 @@ function confirm(log,pending,receipt,verifyReceipt){
   const next={schemaVersion:1,turns:[...clone(log.turns),entry],head:entry.hash};
   replay(next);return next;
 }
+function historicalPrefix(log,turns){
+  replay(log);need(Number.isSafeInteger(turns)&&turns>=0&&turns<=log.turns.length,"Invalid historical turn");
+  const rows=clone(log.turns.slice(0,turns));return {schemaVersion:1,turns:rows,head:rows.at(-1)?.hash??null};
+}
 function recovery(log,expectedHead){const r=replay(log);need(r.head===expectedHead,"Recovery head mismatch");return {head:r.head,stateDigest:digest(r.state),turns:r.turns,eventCount:r.events.length,state:r.state};}
-module.exports={genesis,replay,openTurn,lockRoll,stage,reject,confirm,recovery,initialState};
+module.exports={genesis,replay,openTurn,lockRoll,stage,reject,confirm,recovery,historicalPrefix,initialState};

@@ -22,6 +22,7 @@ function project(log,view){
   }
   for(const [id,e] of Object.entries(s.effects))if(allowed(e.audience))add("effect:"+id,e.text,e.audience,e.sourceIds,"effect");
   for(const [id,item] of Object.entries(s.items))if(allowed(item.audience)&&["pending","active","paused"].includes(item.status))add("item:"+id,item.text+" ["+item.status+"]",item.audience,item.sourceIds,"lifecycle",item.dependencies.map(x=>"item:"+x));
+  if(gm)for(const turn of log.turns)add("turn:"+turn.number,"Player: "+turn.input+"\nGM: "+turn.reply,[],[turn.events.at(-1).id],"conversation");
   for(const e of events)if(e.type==="observation"&&allowed(e.audience))add("observation:"+e.id,e.payload.text,e.audience,[e.id],"observation");
   return {head,records:rows,events:clone(events)};
 }

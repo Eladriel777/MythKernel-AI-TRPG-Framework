@@ -25,10 +25,11 @@ The demo uses entirely original fictional data. It is a local example of the ker
 - BM25, exact-text lexical cache, graph expansion, reciprocal rank fusion and an optional externally supplied semantic ranking.
 - Exact serialized context budgeting, lifecycle transitions, bounded resources, d20 arithmetic and expiring effects.
 - Exact decimal token pricing, retrieval metrics, repeated-trial evaluation and risk-scenario tools.
+- [Reference host](docs/reference-host.md) with revision CAS, local file persistence, source registry and raw dialogue retrieval.
 
 ## Status: 0.1 experimental architecture
 
-This is a first general-purpose extraction and reimplementation, not a full port or a production-ready AI dungeon master. The core does not call an LLM, fetch rulebooks, authenticate host receipts, persist files, or automatically validate narrative meaning. Full ruleset adapters, trusted host integration, multi-model experiments and end-to-end campaign acceptance remain work in progress. See [limitations](docs/research.md).
+This is a first general-purpose extraction and reimplementation, not a full port or a production-ready AI dungeon master. The core does not call an LLM, fetch rulebooks, authenticate host receipts, or automatically validate narrative meaning. The optional reference host provides local file persistence; actual authentication and model delivery integration remain external. Full ruleset adapters, trusted host integration, multi-model experiments and end-to-end campaign acceptance remain work in progress. See [limitations](docs/research.md).
 
 ## License
 

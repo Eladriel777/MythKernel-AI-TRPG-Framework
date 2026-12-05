@@ -24,7 +24,7 @@ let staged;
 test("stage isolates state and raw reply",()=>{staged=k.stage(log,p,{reply:"Rain falls.",proposals,rollIds:["search"],sources:[]});eq(k.replay(log).state.actors,{});eq(staged.previewState.actors.a.resources.hp.current,8);p=staged.pending;const b=k.stage(log,p,{reply:"It is raining.",proposals,rollIds:["search"],sources:[]});p=b.pending;eq(p.candidates.length,2)});
 const receipt={candidateDigest:staged.candidate.digest,kind:"fixture"};
 const accept=(r,c)=>r.kind==="fixture"&&r.candidateDigest===c.digest;
-test("reject and confirmation gate",()=>{throws(()=>k.confirm(log,p,receipt,()=>false));throws(()=>k.confirm(log,k.reject(log,p,receipt.candidateDigest),receipt,accept));throws(()=>k.confirm(log,p,{...receipt,candidateDigest:"wrong"},accept));log=k.confirm(log,p,receipt,accept);eq(log.turns[0].reply,"Rain falls.");eq(k.replay(log).events.length,7)});
+test("reject and confirmation gate",()=>{throws(()=>k.confirm(log,p,receipt,()=>false));throws(()=>k.confirm(log,k.reject(log,p,receipt.candidateDigest),receipt,accept));throws(()=>k.confirm(log,p,{...receipt,candidateDigest:"wrong"},accept));log=k.confirm(log,p,receipt,accept);eq(log.turns[0].reply,"Rain falls.");eq(k.replay(log).events.length,8)});
 test("replay rejects modified history and stale pending",()=>{const bad=i.clone(log);bad.turns[0].events[0].payload.name="Changed";throws(()=>k.replay(bad));throws(()=>k.stage(log,p,{reply:"x",proposals:[],rollIds:[],sources:[]}));eq(k.recovery(log,log.head).turns,1)});
 test("actor view hides objective truth and other beliefs",()=>{const a=views.contextFor(log,{role:"actor",actorId:"a"},{query:"vault map rumor archive"});const b=views.contextFor(log,{role:"actor",actorId:"b"},{query:"vault map rumor archive"});ok(a.text.includes("may hold a map"));ok(!a.text.includes("vault is empty"));ok(!b.text.includes("may hold a map"));const gm=views.contextFor(log,{role:"gm"},{query:"vault"});ok(gm.text.includes("vault is empty"))});
 test("time filtering checks complete provenance",()=>{const rows=[{id:"r",text:"archive",audience:["public"],sourceIds:["EV-000005","EV-000001"]}];const events=k.replay(log).events;const packet=r.buildPacket({records:rows,events,view:{role:"gm"},query:"archive",temporal:{afterEventId:"EV-000002"}});eq(packet.selectedIds,[]);throws(()=>r.buildPacket({records:rows,events,view:{role:"gm"},requiredIds:["r"],temporal:{afterEventId:"EV-000002"}}))});
@@ -36,4 +36,34 @@ test("semantic ranking cannot reinsert unavailable memory",()=>{throws(()=>views
 test("retrieval metrics and repeated trials",()=>{eq(e.scoreRetrieval(["a","b"],["a","c"],2).recall,0.5);eq(e.repeatedBehaviorReliability([{caseId:"c",conditionId:"x",modelId:"m",trial:1,success:true,criticalErrors:[]},{caseId:"c",conditionId:"x",modelId:"m",trial:2,success:false,criticalErrors:["leak"]}],2).summaries[0].empiricalPassAll,0);ok(e.zeroFailureUpperBound(100).upper>0);eq(e.paretoFront([{id:"a",cost:1},{id:"b",cost:2}],[{key:"cost",direction:"min"}]),["a"])});
 test("exact decimal costs and missing telemetry",()=>{eq(e.assessContextBudget(null,null).status,"UNKNOWN");const usage={uncachedInputTokens:3,cachedInputTokens:0,cacheWriteInputTokens:0,outputTokens:1};eq(e.calculateUsageCost(usage,{inputPerMillion:"0.1",cachedInputPerMillion:"0",outputPerMillion:"0.2",currency:"USD",snapshotId:"synthetic",provider:"fixture",model:"fixture",sourceUrl:"https://example.invalid/price",effectiveAt:"2026-01-01"}).costExact,"0.0000005")});
 test("event source chain cannot cross perspective or use unknown source",()=>{const events=k.replay(log).events;const packet=r.buildPacket({records:[{id:"r",text:"hidden",audience:["public"],sourceIds:["EV-000003"]}],events,view:{role:"actor",actorId:"b"},query:"hidden"});eq(packet.selectedIds,[]);throws(()=>k.stage(log,k.openTurn(log,"x"),{reply:"x",proposals:[ev("observation",{text:"x"},["public"],["EV-999999"])],rollIds:[],sources:[]}))});
+
+test("raw dialogue recovery and historical prefix",()=>{
+  const full=views.contextFor(log,{role:"gm"},{query:"Inspect archive Rain falls"});
+  ok(full.text.includes("Inspect the archive")&&full.text.includes("Rain falls."));
+  ok(!views.contextFor(log,{role:"actor",actorId:"a"},{query:"Inspect archive Rain falls"}).text.includes("Player:"));
+  const prefix=k.historicalPrefix(log,1);eq(k.replay(prefix).state.clock,0);eq(k.replay(prefix).turns,1);
+  const d=k.stage(log,k.openTurn(log,"A quiet moment"),{reply:"Nothing changes.",proposals:[],rollIds:[],sources:[]});
+  eq(d.candidate.events.length,1);eq(d.candidate.events[0].type,"turn.anchor");
+});
+const {host,sources}=require("../index.cjs");
+test("versioned source registry verifies actual local excerpt",()=>{
+  const s=sources.createSourceRegistry();s.register("manual-v1","A fictional rule.\nA second line.",[{locator:"rule-1",startLine:1,endLine:1}]);
+  const read=s.read("manual-v1","rule-1");eq(read.text,"A fictional rule.");ok(s.verify(read.reference));ok(!s.verify({...read.reference,contentDigest:"0".repeat(40)}));throws(()=>s.register("manual-v1","different",[{locator:"x",startLine:1,endLine:1}]));
+});
+test("reference host persists pending state and enforces access",()=>{
+  const source=sources.createSourceRegistry();source.register("guide-v1","A check uses a die.",[{locator:"check",startLine:1,endLine:1}]);
+  const policy={randomInt:()=>12,verifyReceipt:(r,c)=>r.kind==="fixture"&&r.candidateDigest===c.digest,authorizeView:(p,v)=>p==="trusted-gm"&&v.role==="gm",verifySource:source.verify};
+  const store=host.memoryStore();let h=host.createHost(store,policy);h.open("Look around");const roll=h.roll({id:"check",mode:"normal",kind:"check",modifier:0,target:10});eq(roll.faces,[12]);
+  h=host.createHost(store,{...policy,randomInt:()=>1});eq(h.roll(roll.spec),roll);throws(()=>h.open("New input"));
+  const ref=source.read("guide-v1","check").reference;
+  throws(()=>h.stage({reply:"x",proposals:[],rollIds:[],sources:[{...ref,locator:"wrong"}]}));
+  const c=h.stage({reply:"The room is quiet.",proposals:[ev("observation",{text:"The room is quiet."})],rollIds:["check"],sources:[ref]});
+  eq(h.status().confirmedTurns,0);throws(()=>h.confirm({candidateDigest:c.digest,kind:"invalid"}));h.confirm({candidateDigest:c.digest,kind:"fixture"});eq(h.status().confirmedTurns,1);
+  throws(()=>h.context("untrusted",{role:"gm"},{query:"room"}));ok(h.context("trusted-gm",{role:"gm"},{query:"room"}).text.includes("quiet"));
+});
+test("store CAS protects pending revisions",()=>{
+  const store=host.memoryStore(),a=store.read(),b=store.read();a.revision++;b.revision++;
+  ok(store.compareAndSwap(0,a));eq(store.compareAndSwap(0,b),false);
+});
 console.log("PASS "+passed+" test groups");
+

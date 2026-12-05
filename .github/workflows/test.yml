@@ -12,10 +12,13 @@ jobs:
         node: [20, 22, 24]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+      - run: npm run test:frozen
       - run: npm run demo
       - run: npm run cold-start
       - run: npm run audit

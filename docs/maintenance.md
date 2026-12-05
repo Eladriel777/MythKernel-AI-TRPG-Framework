@@ -25,3 +25,7 @@ Engineering tests must not implicitly authorize a game turn or release. Neither 
 ## Feedback and evidence
 
 Prefer naturally occurring user feedback. Ask for a brief concrete comparison only when it meaningfully distinguishes alternatives. Do not burden players with technical or rulebook verification; the system is responsible for that. Capture exact observable outcomes, not private reasoning. Avoid giving a single criticism so much weight that it becomes a repetitive or reversed behavior rule. Measure narrative quality separately from invariant checks, and actual latency/cost separately from text length.
+
+## Frozen public regression
+
+Run `npm run test:frozen` from a full Git checkout. The script reads the pinned public baseline's exact test bytes, checks each Git blob ID and runs those tests in a temporary directory against the current committed implementation. It never substitutes current test text for a historical test. The baseline is a public synthetic corpus; it contains no private history. Keep the anchor and expected hashes unchanged unless an independently reviewed compatibility decision explicitly supersedes them. CI executes current and frozen tests separately. A contributor with authority to modify the workflow or frozen runner could bypass these checks; independent branch protection remains necessary.

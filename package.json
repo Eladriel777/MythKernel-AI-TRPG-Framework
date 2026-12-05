@@ -12,6 +12,7 @@
     "test": "node test/run.cjs && node test/file-store.cjs && node test/reference.cjs && node test/experiment.cjs && node test/integrated-rules.cjs && node test/continuity.cjs && node test/authorization.cjs && node test/engineering.cjs && node test/world-knowledge.cjs && node test/adventure.cjs && node test/dice-batches.cjs && node test/runtime.cjs && node test/entities.cjs && node test/source-capture.cjs && node test/extended-rules.cjs && node test/dependency-context.cjs",
     "demo": "node examples/demo.cjs",
     "cold-start": "node scripts/cold-start.cjs",
-    "audit": "node scripts/audit.cjs"
+    "audit": "node scripts/audit.cjs",
+    "test:frozen": "node scripts/frozen-regression.cjs"
   }
 }

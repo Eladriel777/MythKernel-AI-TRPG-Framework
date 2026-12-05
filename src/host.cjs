@@ -62,6 +62,7 @@ function createHost(store,policy){
       need(!activeGuard&&["open","roll","rollBatch","handoffBatch","stage","reject","confirm","recordSide"].includes(action)&&typeof guard==="function","Invalid authorized dispatch");
       activeGuard=guard;try{return api[action](arg);}finally{activeGuard=null;}
     },
+    characterSheet(principal,actorId){need(typeof policy.authorizeSheet==="function"&&policy.authorizeSheet(principal,actorId)===true,"Sheet access denied");return require("./entities.cjs").project(k.replay(read().log).state,actorId);},
     recover(expectedHead){const d=read(),r=k.recovery(d.log,expectedHead);return {head:r.head,stateDigest:r.stateDigest,turns:r.turns,eventCount:r.eventCount,hasPending:d.pending!==null};}
   };return Object.freeze(api);
 }

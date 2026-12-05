@@ -14,6 +14,7 @@ function project(log,view){
     const visibleUpdates=a.sourceIds.every(id=>allowed(events.find(e=>e.id===id).audience));
     add("actor:"+id,a.name+(visibleUpdates?" "+JSON.stringify(a.resources)+(gm&&a.d20?" "+JSON.stringify(a.d20):""):""),a.audience,visibleUpdates?a.sourceIds:[a.sourceIds[0]],"actor");
   }
+  if(gm)for(const [id,a] of Object.entries(s.actors))if(a.sheet)add("sheet:"+id,JSON.stringify(require("./entities.cjs").project(s,id)),[],a.sourceIds,"character-sheet");
   for(const [id,a] of Object.entries(s.actors))for(const [key,n] of Object.entries(a.notes??{}))if(n.status==="current"&&allowed(n.audience))add("note:"+id+":"+key,n.category+": "+n.text,n.audience,n.sourceIds,"character-note");
   if(gm&&s.pendingCheck)add("pending-check",JSON.stringify(s.pendingCheck),[],[s.pendingCheck.sourceEvent],"pending-check");
   if(gm&&s.adventure)add("adventure:"+s.adventure.manifest.id,JSON.stringify({phase:s.adventure.phase,finished:s.adventure.finished,progress:s.adventure.progress}),[],[s.adventure.lastReview??events.find(e=>e.type==="adventure.install").id],"adventure");

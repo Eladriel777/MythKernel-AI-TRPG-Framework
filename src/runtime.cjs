@@ -14,11 +14,11 @@ function prepareTurn(doc,request,registry,tokenCounter){
   if(s.pendingCheck)required.add("pending-check");
   if(s.adventure&&!s.adventure.finished)required.add("adventure:"+s.adventure.manifest.id);
   for(const p of world.scheduled(s).due)required.add("process:"+p.id);
-  for(const id of request.actorIds??[]){need(Object.hasOwn(s.actors,id),"Unknown relevant actor");required.add("actor:"+id);}
+  for(const id of request.actorIds??[]){need(Object.hasOwn(s.actors,id),"Unknown relevant actor");required.add("actor:"+id);if(s.actors[id].sheet)required.add("sheet:"+id);}
   const modulePlan=adventure.plan(s,request.adventure??{}),refs=uniqueRefs([...(request.sources??[]),...(modulePlan?.references??[])]);
   const sourceTexts=refs.map(r=>{need(registry&&registry.verify(r)===true,"Required source missing or mismatched");const row=registry.read(r.id,r.locator);need(canonical(row.reference)===canonical(r)&&gitBlobShaPortable(row.text)===r.contentDigest,"Source bytes mismatch");return row;});
   const ctx=views.contextFor(doc.log,{role:"gm"},{query:request.query??doc.pending.input,requiredIds:[...required],maxRecords:request.maxRecords??40,maxCharacters:request.contextCharacters??24000});
-  const side=(doc.side??[]).slice(-(request.recentSide??4));
+  const sideLimit=request.recentSide??4;need(Number.isSafeInteger(sideLimit)&&sideLimit>=0,"Invalid side context limit");const side=sideLimit?(doc.side??[]).slice(-sideLimit):[];
   const data={schemaVersion:1,session:request.session,head:doc.log.head,revision:doc.revision,turn:doc.pending.number,input:doc.pending.input,context:JSON.parse(ctx.text),sources:sourceTexts,rolls:Object.values(doc.pending.rollLocks).sort((a,b)=>(a.batch?.ordinal??0)-(b.batch?.ordinal??0)||a.spec.id.localeCompare(b.spec.id)),pendingCheck:s.pendingCheck??null,modulePlan,side,clock:s.clock,eventTail:replay.events.length,requiredIds:[...required]};
   const text=canonical(data),characters=text.length,limit=request.maxCharacters??100000;
   need(Number.isSafeInteger(limit)&&limit>=0,"Invalid packet character limit");

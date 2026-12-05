@@ -3,7 +3,7 @@ const {need,clone,digest,canonical,isObject}=require("./integrity.cjs");
 const {issueRoll,checkRoll,boundedResource}=require("./rules.cjs");
 const {createLifecycleItem,transitionLifecycle}=require("./lifecycle.cjs");
 const d20=require("./d20-adapter.cjs");
-const world=require("./world.cjs"),knowledge=require("./knowledge.cjs"),adventure=require("./adventure.cjs"),dice=require("./dice.cjs");
+const world=require("./world.cjs"),knowledge=require("./knowledge.cjs"),adventure=require("./adventure.cjs"),dice=require("./dice.cjs"),entities=require("./entities.cjs");
 const eventId=n=>"EV-"+String(n).padStart(6,"0");
 const idOK=x=>typeof x==="string"&&/^[a-zA-Z0-9_.:-]{1,100}$/.test(x)&&!["__proto__","constructor","prototype","public","gm"].includes(x);
 const nonempty=x=>typeof x==="string"&&x.trim().length>0;
@@ -20,6 +20,7 @@ function reducer(state,event,knownIds,ctx){
   if(event.type.startsWith("knowledge."))return knowledge.apply(s,event,ctx);
   if(event.type.startsWith("adventure."))return adventure.apply(s,event,ctx);
   if(event.type.startsWith("dice."))return dice.apply(s,event,ctx);
+  if(event.type.startsWith("entity."))return entities.apply(s,event,ctx);
   switch(event.type){
     case "actor.create":
       exact(p,"id,name,resources");need(idOK(p.id)&&!own(s.actors,p.id)&&nonempty(p.name)&&isObject(p.resources),"Invalid actor");

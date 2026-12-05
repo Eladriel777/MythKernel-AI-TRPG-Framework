@@ -9,7 +9,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node test/run.cjs && node test/file-store.cjs && node test/reference.cjs && node test/experiment.cjs",
+    "test": "node test/run.cjs && node test/file-store.cjs && node test/reference.cjs && node test/experiment.cjs && node test/integrated-rules.cjs",
     "demo": "node examples/demo.cjs"
   }
 }

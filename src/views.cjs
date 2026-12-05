@@ -11,8 +11,9 @@ function project(log,view){
   for(const [id,a] of Object.entries(s.actors))if(allowed(a.audience)){
     // Do not expose internal provenance chains or private resource updates.
     const visibleUpdates=a.sourceIds.every(id=>allowed(events.find(e=>e.id===id).audience));
-    add("actor:"+id,a.name+(visibleUpdates?" "+JSON.stringify(a.resources):""),a.audience,visibleUpdates?a.sourceIds:[a.sourceIds[0]],"actor");
+    add("actor:"+id,a.name+(visibleUpdates?" "+JSON.stringify(a.resources)+(gm&&a.d20?" "+JSON.stringify(a.d20):""):""),a.audience,visibleUpdates?a.sourceIds:[a.sourceIds[0]],"actor");
   }
+  if(gm&&s.encounter){const refs=events.filter(e=>e.type.startsWith("d20.")&&e.id>=s.encounter.id).map(e=>e.id);add("encounter:"+s.encounter.id,JSON.stringify(s.encounter),[],refs,"encounter");}
   if(gm)for(const [id,c] of Object.entries(s.claims))add("claim:"+id,c.text+" [truth: "+c.truth+"]",[],c.sourceIds,"claim");
   for(const [actor,beliefs] of Object.entries(s.beliefs))if(gm||actor===view.actorId)for(const [id,b] of Object.entries(beliefs)){
     if(b.status==="forgotten")continue;

@@ -2,6 +2,7 @@
 const {need,clone,digest,canonical,isObject}=require("./integrity.cjs");
 const {issueRoll,checkRoll,boundedResource}=require("./rules.cjs");
 const {createLifecycleItem,transitionLifecycle}=require("./lifecycle.cjs");
+const d20=require("./d20-adapter.cjs");
 const eventId=n=>"EV-"+String(n).padStart(6,"0");
 const idOK=x=>typeof x==="string"&&/^[a-zA-Z0-9_.:-]{1,100}$/.test(x)&&!["__proto__","constructor","prototype","public","gm"].includes(x);
 const nonempty=x=>typeof x==="string"&&x.trim().length>0;
@@ -11,8 +12,9 @@ function audience(a){need(Array.isArray(a)&&new Set(a).size===a.length&&a.every(
 function subset(a,b){return b.includes("public")||(!a.includes("public")&&a.every(x=>b.includes(x)));}
 function requireRef(o,k,label){need(idOK(k)&&own(o,k),"Unknown "+label);return o[k];}
 function initialState(){return {schemaVersion:1,clock:0,actors:{},claims:{},beliefs:{},items:{},effects:{}};}
-function reducer(state,event,knownIds){
+function reducer(state,event,knownIds,ctx){
   const s=clone(state),p=event.payload,a=event.audience;
+  if(event.type.startsWith("d20."))return d20.apply(s,event,ctx);
   switch(event.type){
     case "actor.create":
       exact(p,"id,name,resources");need(idOK(p.id)&&!own(s.actors,p.id)&&nonempty(p.name)&&isObject(p.resources),"Invalid actor");
@@ -20,9 +22,9 @@ function reducer(state,event,knownIds){
       s.actors[p.id]={name:p.name,resources:clone(p.resources),audience:a,sourceIds:[event.id]};s.beliefs[p.id]={};break;
     case "resource.change":{
       exact(p,"actorId,resource,delta");const actor=requireRef(s.actors,p.actorId,"actor");need(subset(a,actor.audience),"Resource audience exceeds actor audience");
-      const r=requireRef(actor.resources,p.resource,"resource");r.current=boundedResource(r.current,r.max,p.delta);actor.sourceIds.push(event.id);break;}
+      need(!d20.protectedResource(actor,p.resource),"Use the typed rules adapter for governed resources");const r=requireRef(actor.resources,p.resource,"resource");r.current=boundedResource(r.current,r.max,p.delta);actor.sourceIds.push(event.id);break;}
     case "clock.advance":{
-      exact(p,"seconds");need(Number.isSafeInteger(p.seconds)&&p.seconds>0&&Number.isSafeInteger(s.clock+p.seconds),"Invalid time advance");s.clock+=p.seconds;
+      exact(p,"seconds");need(!s.encounter,"Advance time through encounter turn transitions");need(Number.isSafeInteger(p.seconds)&&p.seconds>0&&Number.isSafeInteger(s.clock+p.seconds),"Invalid time advance");s.clock+=p.seconds;
       for(const [id,e] of Object.entries(s.effects))if(e.expiresAt!==null&&e.expiresAt<=s.clock)delete s.effects[id];break;}
     case "effect.start":
       exact(p,"id,actorId,text,durationSeconds");need(idOK(p.id)&&!own(s.effects,p.id)&&nonempty(p.text),"Invalid effect");
@@ -65,17 +67,17 @@ function reducer(state,event,knownIds){
   }
   return s;
 }
-function makeEvent(state,previous,proposal){
+function makeEvent(state,previous,proposal,ctx){
   exact(proposal,"type,payload,audience,sources,reason");
   const id=eventId(previous.length+1),knownIds=previous.map(x=>x.id);
   audience(proposal.audience);need(nonempty(proposal.reason)&&Array.isArray(proposal.sources)&&new Set(proposal.sources).size===proposal.sources.length&&proposal.sources.every(x=>knownIds.includes(x)),"Invalid event provenance");
   // Reason is GM-side audit metadata; no general-purpose state patch is accepted.
   const e={...clone(proposal),id,previousHash:previous.at(-1)?.hash??null,before:digest(state)};
-  const after=reducer(state,e,[...knownIds,id]);e.after=digest(after);e.hash=digest(e);return {event:e,state:after};
+  const after=reducer(state,e,[...knownIds,id],ctx);e.after=digest(after);e.hash=digest(e);return {event:e,state:after};
 }
-function verifyEvent(state,history,event){
+function verifyEvent(state,history,event,ctx){
   const p={type:event.type,payload:event.payload,audience:event.audience,sources:event.sources,reason:event.reason};
-  const next=makeEvent(state,history,p);
+  const next=makeEvent(state,history,p,ctx);
   need(canonical(next.event)===canonical(event),"Event chain or derived state mismatch");return next.state;
 }
 function genesis(){return {schemaVersion:1,turns:[],head:null};}
@@ -91,7 +93,8 @@ function replay(log){
     need(t.receipt?.candidateDigest===digest(candidate),"Receipt candidate mismatch");
     const anchor=t.events.at(-1);need(anchor?.type==="turn.anchor"&&t.events.filter(e=>e.type==="turn.anchor").length===1&&canonical(anchor.payload)===canonical({inputDigest:digest(t.input),replyDigest:digest(t.reply)}),"Missing or inconsistent raw-turn anchor");
     t.sources.forEach(sourceRef);
-    for(const e of t.events){state=verifyEvent(state,events,e);events.push(clone(e));}
+    const ctx={rolls:t.rolls,sources:t.sources,used:new Set()};
+    for(const e of t.events){state=verifyEvent(state,events,e,ctx);events.push(clone(e));}
     head=hash;
   }
   need(log.head===head,"Ledger HEAD mismatch");return {state,events,head,turns:log.turns.length};
@@ -113,8 +116,8 @@ function stage(log,pending,draft){
   need(nonempty(draft.reply)&&Array.isArray(draft.proposals)&&Array.isArray(draft.rollIds)&&new Set(draft.rollIds).size===draft.rollIds.length&&Array.isArray(draft.sources),"Invalid draft");
   draft.sources.forEach(sourceRef);
   const rolls=draft.rollIds.map(id=>clone(requireRef(pending.rollLocks,id,"issued roll")));
-  let state=r.state,history=r.events.slice(),events=[];
-  for(const proposal of draft.proposals){need(proposal.type!=="turn.anchor","Turn anchors are host-generated");const x=makeEvent(state,history,proposal);state=x.state;history.push(x.event);events.push(x.event);}
+  let state=r.state,history=r.events.slice(),events=[];const ctx={rolls,sources:draft.sources,used:new Set()};
+  for(const proposal of draft.proposals){need(proposal.type!=="turn.anchor","Turn anchors are host-generated");const x=makeEvent(state,history,proposal,ctx);state=x.state;history.push(x.event);events.push(x.event);}
   const anchor=makeEvent(state,history,{type:"turn.anchor",payload:{inputDigest:digest(pending.input),replyDigest:digest(draft.reply)},audience:[],sources:[],reason:"Bind exact raw conversation to confirmed ledger"});events.push(anchor.event);
   const body={number:pending.number,input:pending.input,reply:draft.reply,events,rolls,sources:clone(draft.sources),previousHead:r.head};
   const candidate={...body,digest:digest(body)},p=clone(pending);
@@ -127,7 +130,7 @@ function confirm(log,pending,receipt,verifyReceipt){
   const c=pending.candidates.find(x=>x.digest===receipt.candidateDigest);need(c&&!pending.rejected.includes(c.digest),"Unknown or rejected candidate");
   const {digest:cd,...body}=c;need(cd===digest(body)&&body.input===pending.input&&body.previousHead===r.head&&body.number===pending.number,"Candidate tampering");
   // Revalidate candidate against canonical history and all persisted roll locks.
-  let state=r.state,history=r.events.slice();for(const e of body.events){state=verifyEvent(state,history,e);history.push(e);}
+  let state=r.state,history=r.events.slice();const ctx={rolls:body.rolls,sources:body.sources,used:new Set()};for(const e of body.events){state=verifyEvent(state,history,e,ctx);history.push(e);}
   for(const roll of body.rolls){checkRoll(roll);need(canonical(roll)===canonical(requireRef(pending.rollLocks,roll.spec.id,"locked roll")),"Candidate uses altered roll");}
   body.sources.forEach(sourceRef);
   need(verifyReceipt(clone(receipt),clone(c))===true,"Host did not verify delivery and acceptance");

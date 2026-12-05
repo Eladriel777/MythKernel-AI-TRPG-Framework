@@ -1,6 +1,6 @@
 # Reference host and durable local state
 
-This supplement supersedes the initial host-integration and research statements that local persistence and raw dialogue indexing are absent. It does not claim distributed durability or production authentication.
+The local reference implementation is an executable integration foundation. It does not claim distributed durability or production authentication.
 
 The reference host in src/host.cjs wraps the kernel with application-supplied policies for randomness, source verification, acceptance and perspective authorization. The caller must authenticate a principal before passing it to the trusted host. Do not expose the complete store or the low-level kernel to a model. The host persists confirmed and pending documents under a shared monotonic revision; a stale writer cannot overwrite a more recent roll or staged draft even if the confirmed ledger head has not changed.
 

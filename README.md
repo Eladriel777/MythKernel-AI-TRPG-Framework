@@ -2,41 +2,47 @@
 
 **An open architecture for persistent AI game mastering.**
 
-MythKernel is an experimental, model-agnostic tabletop role-playing infrastructure: event-sourced campaign state, isolated candidate turns, character-specific memory, hybrid retrieval, world-process lifecycles and reproducible evaluation. It separates mechanical validation from the creative and social craft of game mastering.
+MythKernel separates the creative craft of tabletop role-playing from mechanical validation and durable state. It is a model-agnostic, dependency-free CommonJS framework with an optional local reference host. Campaigns, rulebooks, model providers and player preferences are supplied by integrators.
 
-[Architecture](docs/architecture.md) · [GM practice](docs/game-mastering.md) · [Host integration](docs/host-integration.md) · [Research and limitations](docs/research.md) · [Continuity](docs/continuity.md) · [Maintenance](docs/maintenance.md) · [Design decisions](docs/decisions.md) · [中文介绍](docs/README.zh-CN.md)
+[中文介绍](docs/README.zh-CN.md) · [Architecture](docs/architecture.md) · [Integration](docs/host-integration.md) · [GM practice](docs/game-mastering.md) · [Scope](docs/portability.md)
 
 ## Quick start
 
-Requires Node.js 20+; no runtime dependencies or paid model API are required for the deterministic core.
+Requires Node.js 20+ and Git. From a local checkout:
 
 ```sh
 npm test
 npm run demo
+npm run cold-start
+npm run audit
 ```
 
-The demo uses entirely original fictional data. It is a local example of the kernel contract, not a complete conversational AI product.
+The demo uses original fictional data and synthetic acceptance. No paid API, credentials or external model are required for the deterministic core. For real play, supply authenticated host policies, legally usable source material and a model or human GM.
 
-## Implemented
+## Architecture
 
-- Canonical append-only turn ledger, event validation, replay and fixed-head recovery.
-- Isolated candidate drafts, persisted dice locks, exact-candidate confirmation and rejection.
-- Scoped actor beliefs distinct from objective facts; time and provenance-aware context filtering.
-- BM25, exact-text lexical cache, graph expansion, reciprocal rank fusion and an optional externally supplied semantic ranking.
-- Exact serialized context budgeting, lifecycle transitions, bounded resources, d20 arithmetic and expiring effects.
-- Exact decimal token pricing, retrieval metrics, repeated-trial evaluation and risk-scenario tools.
-- [Reference host](docs/reference-host.md) with revision CAS, local file persistence, source registry and raw dialogue retrieval.
-- [Reference rule arithmetic and experiment audit](docs/reference-components.md): typed damage, health and death transitions, turn economy, movement, rest/payment arithmetic, semantic error scoring, preregistered trials, source-artifact and reviewer coverage checks.
+| Layer | Implemented capabilities |
+| --- | --- |
+| Canonical state | Typed events, replay, candidate isolation, exact-reply acceptance and historical views |
+| Trusted host | Revision CAS, atomic local persistence, authorization, recovery, source registry and runtime delivery contract |
+| Rules | Partial d20 rule adapter, health, saves, action economy, movement, spell payments, rests, locked and conditional dice |
+| World | Clock and scheduled processes, local spatial graph, optional adventure opportunity/phase tracking |
+| Characters | Derived sheets, inventory, scoped notes, evidence-bound beliefs and disclosure |
+| Context | Perspective and temporal provenance, BM25, graph expansion, RRF, vector ranking, exact serialized budgets |
+| Evaluation | Retrieval and semantic metrics, repeated trials, artifact checks and decimal cost arithmetic |
+| Maintenance | Fixed-head read-only cold start, dependency closure, source anchors, scoped change audit |
 
-- Fixed-head recovery, exact source-unit delivery, side-conversation history, derived knowledge revisions and optional scoped host authorization.
-- Read-only engineering cold start, dependency closure, design rationale and candidate write-set checks.
+## Documentation
 
-## Status: 0.1 experimental architecture
+- [Runtime assembly](docs/runtime.md), [reference host](docs/reference-host.md), [continuity](docs/continuity.md)
+- [Rules and evaluation components](docs/reference-components.md), [dice](docs/dice.md), [entities](docs/entities.md)
+- [World and characters](docs/world-and-characters.md), [adventure adapter](docs/adventure-adapter.md)
+- [Research and limitations](docs/research.md), [maintenance](docs/maintenance.md), [design decisions](docs/decisions.md), [agent entry](AGENTS.md)
 
-This is a first general-purpose extraction and reimplementation, not a full port or a production-ready AI dungeon master. The core does not call an LLM, fetch rulebooks, authenticate host receipts, or automatically validate narrative meaning. The optional reference host provides local file persistence; actual authentication and model delivery integration remain external. Full ruleset adapters, trusted host integration, multi-model experiments and end-to-end campaign acceptance remain work in progress. See [limitations](docs/research.md).
+## Status: 0.2.0 experimental
+
+A functional generalized architecture, not a finished game application or a complete ruleset implementation. Local persistence and runtime contracts are implemented; independently authenticated production deployment, actual provider adapters, full rules coverage and real model/human campaign evaluation remain open. See [portability and acceptance scope](docs/portability.md). Passing structural tests does not demonstrate excellent GM behavior.
 
 ## License
 
-Apache-2.0. No commercial adventure text, third-party game assets, private campaign state or personal transcripts are included. Bring your own legally usable rules and adventures.
-
-Contributions should include synthetic regressions and disclose the limits of their evidence. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Apache-2.0. No private campaign state, personal transcripts, commercial adventure text or third-party game assets are included. Bring your own legally usable sources. Contributions should use synthetic regressions and disclose evidence limits. See [CONTRIBUTING](CONTRIBUTING.md).

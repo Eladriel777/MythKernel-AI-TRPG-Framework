@@ -44,3 +44,9 @@ Fix the expected ledger head, replay the complete canonical history and compare 
 Typed operations deliberately replace unrestricted model-written JSON patches. Hashes detect drift relative to a trusted anchor; they do not stop a malicious writer from recomputing history. Retaining an independent authority, host access control and a compare-and-swap publication step is essential for multi-writer deployments. The portable Git blob hash is for content identity, not authentication or cryptographic signatures.
 
 The core deliberately avoids a mandatory vector database, external model or always-running world simulator. Those should be added only when measured needs justify them.
+
+## Integrated domain adapters
+
+[Entities](entities.md) derive character sheets from canonical profiles and resources. [Rules](reference-components.md) apply typed mechanical operations to those same resources. [World and character state](world-and-characters.md) binds beliefs to evidence, movement to spatial routes and clock changes to scheduled processes. The optional [adventure adapter](adventure-adapter.md) tracks source-bound opportunities and phase conditions without prescribing player choices.
+
+[Runtime assembly](runtime.md) binds the exact context and declared sources to a fixed revision and candidate. [Dice batches](dice.md) preserve request identity, outcome dependencies, visibility and verified session handoff. The [reference host](reference-host.md) persists pending and confirmed state with one revision boundary. Deployment policies must control the actual authorization and acceptance channel.

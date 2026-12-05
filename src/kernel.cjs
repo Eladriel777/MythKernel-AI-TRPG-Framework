@@ -3,7 +3,7 @@ const {need,clone,digest,canonical,isObject}=require("./integrity.cjs");
 const {issueRoll,checkRoll,boundedResource}=require("./rules.cjs");
 const {createLifecycleItem,transitionLifecycle}=require("./lifecycle.cjs");
 const d20=require("./d20-adapter.cjs");
-const world=require("./world.cjs"),knowledge=require("./knowledge.cjs");
+const world=require("./world.cjs"),knowledge=require("./knowledge.cjs"),adventure=require("./adventure.cjs");
 const eventId=n=>"EV-"+String(n).padStart(6,"0");
 const idOK=x=>typeof x==="string"&&/^[a-zA-Z0-9_.:-]{1,100}$/.test(x)&&!["__proto__","constructor","prototype","public","gm"].includes(x);
 const nonempty=x=>typeof x==="string"&&x.trim().length>0;
@@ -18,6 +18,7 @@ function reducer(state,event,knownIds,ctx){
   if(event.type.startsWith("d20."))return d20.apply(s,event,ctx);
   if(event.type.startsWith("world."))return world.apply(s,event);
   if(event.type.startsWith("knowledge."))return knowledge.apply(s,event,ctx);
+  if(event.type.startsWith("adventure."))return adventure.apply(s,event,ctx);
   switch(event.type){
     case "actor.create":
       exact(p,"id,name,resources");need(idOK(p.id)&&!own(s.actors,p.id)&&nonempty(p.name)&&isObject(p.resources),"Invalid actor");
@@ -97,9 +98,9 @@ function replay(log){
     need(t.receipt?.candidateDigest===digest(candidate),"Receipt candidate mismatch");
     const anchor=t.events.at(-1);need(anchor?.type==="turn.anchor"&&t.events.filter(e=>e.type==="turn.anchor").length===1&&canonical(anchor.payload)===canonical({inputDigest:digest(t.input),replyDigest:digest(t.reply)}),"Missing or inconsistent raw-turn anchor");
     t.sources.forEach(sourceRef);
-    const ctx={rolls:t.rolls,sources:t.sources,used:new Set()};
+    const ctx={rolls:t.rolls,sources:t.sources,used:new Set(),input:t.input,startIndex:events.length};const turnBefore=state;
     for(const e of t.events){state=verifyEvent(state,events,e,ctx);events.push(clone(e));}
-    head=hash;
+    adventure.checkTurn(turnBefore,state,t.events);head=hash;
   }
   need(log.head===head,"Ledger HEAD mismatch");return {state,events,head,turns:log.turns.length};
 }
@@ -120,9 +121,9 @@ function stage(log,pending,draft){
   need(nonempty(draft.reply)&&Array.isArray(draft.proposals)&&Array.isArray(draft.rollIds)&&new Set(draft.rollIds).size===draft.rollIds.length&&Array.isArray(draft.sources),"Invalid draft");
   draft.sources.forEach(sourceRef);
   const rolls=draft.rollIds.map(id=>clone(requireRef(pending.rollLocks,id,"issued roll")));
-  let state=r.state,history=r.events.slice(),events=[];const ctx={rolls,sources:draft.sources,used:new Set()};
+  let state=r.state,history=r.events.slice(),events=[];const ctx={rolls,sources:draft.sources,used:new Set(),input:pending.input,startIndex:history.length};
   for(const proposal of draft.proposals){need(proposal.type!=="turn.anchor","Turn anchors are host-generated");const x=makeEvent(state,history,proposal,ctx);state=x.state;history.push(x.event);events.push(x.event);}
-  const anchor=makeEvent(state,history,{type:"turn.anchor",payload:{inputDigest:digest(pending.input),replyDigest:digest(draft.reply)},audience:[],sources:[],reason:"Bind exact raw conversation to confirmed ledger"});events.push(anchor.event);
+  const anchor=makeEvent(state,history,{type:"turn.anchor",payload:{inputDigest:digest(pending.input),replyDigest:digest(draft.reply)},audience:[],sources:[],reason:"Bind exact raw conversation to confirmed ledger"});events.push(anchor.event);adventure.checkTurn(r.state,state,events);
   const body={number:pending.number,input:pending.input,reply:draft.reply,events,rolls,sources:clone(draft.sources),previousHead:r.head};
   const candidate={...body,digest:digest(body)},p=clone(pending);
   if(!p.candidates.some(c=>c.digest===candidate.digest))p.candidates.push(candidate);
@@ -134,7 +135,7 @@ function confirm(log,pending,receipt,verifyReceipt){
   const c=pending.candidates.find(x=>x.digest===receipt.candidateDigest);need(c&&!pending.rejected.includes(c.digest),"Unknown or rejected candidate");
   const {digest:cd,...body}=c;need(cd===digest(body)&&body.input===pending.input&&body.previousHead===r.head&&body.number===pending.number,"Candidate tampering");
   // Revalidate candidate against canonical history and all persisted roll locks.
-  let state=r.state,history=r.events.slice();const ctx={rolls:body.rolls,sources:body.sources,used:new Set()};for(const e of body.events){state=verifyEvent(state,history,e,ctx);history.push(e);}
+  let state=r.state,history=r.events.slice();const ctx={rolls:body.rolls,sources:body.sources,used:new Set(),input:body.input,startIndex:history.length};for(const e of body.events){state=verifyEvent(state,history,e,ctx);history.push(e);}
   for(const roll of body.rolls){checkRoll(roll);need(canonical(roll)===canonical(requireRef(pending.rollLocks,roll.spec.id,"locked roll")),"Candidate uses altered roll");}
   body.sources.forEach(sourceRef);
   need(verifyReceipt(clone(receipt),clone(c))===true,"Host did not verify delivery and acceptance");
